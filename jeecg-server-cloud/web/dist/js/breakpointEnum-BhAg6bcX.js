@@ -1,0 +1,1 @@
+var M=(X=>(X.XS="XS",X.SM="SM",X.MD="MD",X.LG="LG",X.XL="XL",X.XXL="XXL",X))(M||{}),t=(X=>(X[X.XS=480]="XS",X[X.SM=576]="SM",X[X.MD=768]="MD",X[X.LG=992]="LG",X[X.XL=1200]="XL",X[X.XXL=1600]="XXL",X))(t||{});const L=new Map;L.set("XS",480);L.set("SM",576);L.set("MD",768);L.set("LG",992);L.set("XL",1200);L.set("XXL",1600);export{M as a,L as b,t as s};

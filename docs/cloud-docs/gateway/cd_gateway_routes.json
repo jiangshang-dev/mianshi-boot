@@ -1,0 +1,78 @@
+[
+  {
+    "id": "jeecg-user",
+    "order": -21,
+    "predicates": [{
+      "name": "Path",
+      "args": {
+        "_genkey_0": "/user/**",
+        "_genkey_1": "/sys/fd/user/**",
+        "_genkey_2": "/sys/fd/feedback/**",
+        "_genkey_3": "/sys/fd/dashboard/**"
+      }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-user"
+  },
+  {
+    "id": "jeecg-docs",
+    "order": -20,
+    "predicates": [{
+      "name": "Path",
+      "args": {
+        "_genkey_0": "/sys/cd/node/**",
+        "_genkey_1": "/sys/cd/space/**",
+        "_genkey_2": "/sys/cd/template/**",
+        "_genkey_3": "/docs/**"
+      }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-docs"
+  },
+  {
+    "id": "jeecg-bitable",
+    "order": -19,
+    "predicates": [{
+      "name": "Path",
+      "args": {
+        "_genkey_0": "/sys/cd/bitable/**",
+        "_genkey_1": "/bitable/**"
+      }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-bitable"
+  },
+  {
+    "id": "jeecg-convert",
+    "order": -18,
+    "predicates": [{
+      "name": "Path",
+      "args": {
+        "_genkey_0": "/convert/**",
+        "_genkey_1": "/sys/cd/convert/**"
+      }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-convert"
+  },
+  {
+    "id": "jeecg-search",
+    "order": -17,
+    "predicates": [{
+      "name": "Path",
+      "args": { "_genkey_0": "/search/docs/**" }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-search"
+  },
+  {
+    "id": "jeecg-agent",
+    "order": -16,
+    "predicates": [{
+      "name": "Path",
+      "args": { "_genkey_0": "/agent/docs/**" }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-agent"
+  }
+]

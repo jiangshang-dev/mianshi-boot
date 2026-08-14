@@ -1,0 +1,1 @@
+import{a2 as s,Y as d,X as a}from"./index-DDqjmOOG.js";import"./vue-vendor-DFhZZw5k.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";function z(r,o=150,n){let e=()=>{r()};e=d(e,o);const t=()=>{n&&n.immediate&&e(),window.addEventListener("resize",e)},i=()=>{window.removeEventListener("resize",e)};return s(()=>{t()}),a(()=>{i()}),[t,i]}export{z as useWindowSizeFn};

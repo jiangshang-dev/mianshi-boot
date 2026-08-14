@@ -1,0 +1,105 @@
+[
+  {
+    "id": "jeecg-cd-user-app",
+    "order": -21,
+    "predicates": [{
+      "name": "Path",
+      "args": {
+        "_genkey_0": "/user/**"
+      }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-user"
+  },
+  {
+    "id": "jeecg-cd-user-admin",
+    "order": -21,
+    "predicates": [{
+      "name": "Path",
+      "args": {
+        "_genkey_0": "/sys/fd/user/**",
+        "_genkey_1": "/sys/fd/feedback/**",
+        "_genkey_2": "/sys/fd/dashboard/**"
+      }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-user"
+  },
+  {
+    "id": "jeecg-cd-docs-app",
+    "order": -20,
+    "predicates": [{
+      "name": "Path",
+      "args": { "_genkey_0": "/docs/**" }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-docs"
+  },
+  {
+    "id": "jeecg-cd-docs-admin",
+    "order": -20,
+    "predicates": [{
+      "name": "Path",
+      "args": {
+        "_genkey_0": "/sys/cd/node/**",
+        "_genkey_1": "/sys/cd/space/**",
+        "_genkey_2": "/sys/cd/template/**"
+      }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-docs"
+  },
+  {
+    "id": "jeecg-cd-bitable-app",
+    "order": -19,
+    "predicates": [{
+      "name": "Path",
+      "args": { "_genkey_0": "/bitable/**" }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-bitable"
+  },
+  {
+    "id": "jeecg-cd-bitable-admin",
+    "order": -19,
+    "predicates": [{
+      "name": "Path",
+      "args": { "_genkey_0": "/sys/cd/bitable/**" }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-bitable"
+  },
+  {
+    "id": "jeecg-cd-convert",
+    "order": -18,
+    "predicates": [{
+      "name": "Path",
+      "args": {
+        "_genkey_0": "/convert/**",
+        "_genkey_1": "/sys/cd/convert/**"
+      }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-convert"
+  },
+  {
+    "id": "jeecg-cd-search",
+    "order": -17,
+    "predicates": [{
+      "name": "Path",
+      "args": { "_genkey_0": "/search/docs/**" }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-search"
+  },
+  {
+    "id": "jeecg-cd-ai",
+    "order": -16,
+    "predicates": [{
+      "name": "Path",
+      "args": { "_genkey_0": "/agent/docs/**" }
+    }],
+    "filters": [],
+    "uri": "lb://jeecg-agent"
+  }
+]

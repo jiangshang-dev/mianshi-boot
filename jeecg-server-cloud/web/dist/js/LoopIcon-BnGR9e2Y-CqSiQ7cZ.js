@@ -1,0 +1,1 @@
+import{d as o,y as t,A as e}from"./vue-vendor-DFhZZw5k.js";import r from"./NodeIcon-ClJ5GSWn-JO3r4Kjm.js";import"./index-DDqjmOOG.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";const f=o({__name:"LoopIcon",setup(n){return(p,i)=>(e(),t(r,{icon:"radix-icons:loop",color:"#8e6bff","stroke-width":.5}))}});export{f as default};

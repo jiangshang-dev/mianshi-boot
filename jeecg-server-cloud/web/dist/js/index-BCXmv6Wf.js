@@ -1,0 +1,1 @@
+import{R as o,e as t}from"./Group-BxAK9vH3.js";import{E as e}from"./RadioButton-BDE3KOOR.js";o.Group=t;o.Button=e;o.install=function(n){return n.component(o.name,o),n.component(o.Group.name,o.Group),n.component(o.Button.name,o.Button),n};

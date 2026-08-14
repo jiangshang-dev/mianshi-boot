@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: jeecg-convert
+  profiles:
+    active: '@profile.name@'

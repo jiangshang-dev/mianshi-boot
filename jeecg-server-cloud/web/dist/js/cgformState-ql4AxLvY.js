@@ -1,0 +1,1 @@
+import{au as t}from"./index-DDqjmOOG.js";const d=t({id:"cgform-state",state:()=>({changedTables:[]}),getters:{},actions:{checkIsChanged(e){return this.changedTables.includes(e)},addChangedTable(e){this.changedTables.push(e)},removeChangedTable(e){const a=this.changedTables.findIndex(s=>s===e);a!==-1&&this.changedTables.splice(a,1)}}});export{d as u};

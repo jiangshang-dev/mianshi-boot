@@ -1,0 +1,1 @@
+import{d as o,y as t,A as e}from"./vue-vendor-DFhZZw5k.js";import r from"./NodeIcon-ClJ5GSWn-JO3r4Kjm.js";import"./index-DDqjmOOG.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";const s=o({__name:"StartIcon",setup(a){return(n,m)=>(e(),t(r,{icon:"tabler:home",color:"#4aa8ff"}))}});export{s as default};

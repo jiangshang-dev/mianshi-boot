@@ -1,0 +1,1 @@
+import{d as t,u as l}from"./index-DDqjmOOG.js";const{uploadUrl:e=""}=l();function a(u,o){return t.uploadFile({url:e,onUploadProgress:o},u)}function n(u,o){return t.uploadFile({url:`${e}/sys/common/upload`,onUploadProgress:o},u,{isReturnResponse:!0})}export{n as a,a as u};

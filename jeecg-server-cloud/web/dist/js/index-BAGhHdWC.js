@@ -1,0 +1,3 @@
+import{d as n,o as a,b as s,r as i,B as c,Q as p,A as d}from"./vue-vendor-DFhZZw5k.js";import{_ as m}from"./htmlmixed-BLfH-CsE.js";import"./vue-C88tESMC.js";import{aB as u}from"./index-DDqjmOOG.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";const l=n({components:{},setup(){const o=window.CodeMirror||m,e=s(null),r=i({tabSize:2,theme:"cobalt",lineNumbers:!0,line:!0});a(()=>{t()});function t(){o.fromTextArea(e.value,r)}return{textarea:e}}}),f={ref:"textarea"};function _(o,e,r,t,x,v){return d(),c("div",null,[p("textarea",f,`白日依山尽，黄河入海流。
+欲穷千里目，更上一层楼。
+        `,512)])}const $=u(l,[["render",_],["__file","/Users/xiaobai/Deveploer/workspace/company/lingxi/JeecgBoot/jeecgboot-vue3/src/views/demo/codemirror/index.vue"]]);export{$ as default};

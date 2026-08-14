@@ -1,0 +1,1 @@
+import{r}from"./index-DDqjmOOG.js";import{S as o,a as e,r as t}from"./index-C9jsiAm2.js";import"./vue-vendor-DFhZZw5k.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";function R(){r.addRoute(o),r.addRoute(e),r.beforeEach(t)}export{R as register};

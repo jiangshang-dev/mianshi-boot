@@ -1,0 +1,237 @@
+# JeecgBoot 微服务本地编排（不新建 MySQL / Redis / ES / RabbitMQ，网络复用已有 mynet）
+# 复用本机已有容器：mysql-master:3306、redis-stack:6379、elasticsearch:9200、rabbitmq:5672
+# 通过 extra_hosts 把 Nacos 配置里的主机名映射到宿主机端口，禁止改动现有容器
+#
+# 前置：
+#   1. 已 mvn package 生成 jeecg-server-cloud 各模块 jar
+#   2. MySQL 已有 nacos / jeecg-boot 库（root/123456）
+#   3. 若本机 8848 已被占用，Nacos 映射为 18848（容器内仍是 8848）
+#
+# 启动：
+#   docker compose up -d --build
+# 全量业务：
+#   docker compose --profile full up -d --build
+#
+# 访问：
+#   前端    http://localhost:3100  （资源来自 jeecg-server-cloud/web/dist）
+#   Gateway http://localhost:9999
+#   Nacos   http://localhost:18848/nacos  (nacos/nacos)
+#   SW UI   http://localhost:18080
+
+x-infra-hosts: &infra-hosts
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+    - "jeecg-boot-mysql:host-gateway"
+    - "jeecg-boot-redis:host-gateway"
+    - "jeecg-boot-es:host-gateway"
+    - "jeecg-boot-rabbitmq:host-gateway"
+
+x-java-common: &java-common
+  <<: *infra-hosts
+  restart: on-failure
+  networks:
+    - mynet
+  environment: &java-env
+    TZ: Asia/Shanghai
+    JAVA_TOOL_OPTIONS: >-
+      -Dfile.encoding=UTF-8
+      -javaagent:/skywalking/agent/skywalking-agent.jar
+      -Dskywalking.collector.backend_service=skywalking-oap:11800
+  volumes:
+    - sw_agent:/skywalking/agent:ro
+  depends_on:
+    sw-agent-init:
+      condition: service_completed_successfully
+    skywalking-oap:
+      condition: service_started
+    jeecg-boot-nacos:
+      condition: service_started
+
+services:
+  # ---------- SkyWalking（自带存储，不写入你现有的 ES）----------
+  skywalking-oap:
+    image: apache/skywalking-oap-server:9.7.0
+    container_name: jeecg-skywalking-oap
+    restart: unless-stopped
+    ports:
+      - "11800:11800"
+      - "12800:12800"
+    environment:
+      TZ: Asia/Shanghai
+      SW_STORAGE: h2
+      SW_HEALTH_CHECKER: default
+      SW_TELEMETRY: prometheus
+    networks:
+      - mynet
+
+  skywalking-ui:
+    image: apache/skywalking-ui:9.7.0
+    container_name: jeecg-skywalking-ui
+    restart: unless-stopped
+    depends_on:
+      - skywalking-oap
+    ports:
+      - "18080:8080"
+    environment:
+      TZ: Asia/Shanghai
+      SW_OAP_ADDRESS: http://skywalking-oap:12800
+    networks:
+      - mynet
+
+  # 一次性把 Java Agent 拷到共享卷，业务容器只读挂载
+  sw-agent-init:
+    image: apache/skywalking-java-agent:9.3.0-java17
+    container_name: jeecg-sw-agent-init
+    volumes:
+      - sw_agent:/agent
+    entrypoint: ["sh", "-c", "cp -a /skywalking/agent/. /agent/ && echo 'skywalking agent ready'"]
+    networks:
+      - mynet
+    restart: "no"
+
+  # ---------- Nacos（连已有 MySQL nacos 库）----------
+  jeecg-boot-nacos:
+    <<: *infra-hosts
+    build:
+      context: ./jeecg-server-cloud/jeecg-cloud-nacos
+    image: jeecg-boot-nacos:local
+    container_name: jeecg-boot-nacos
+    hostname: jeecg-boot-nacos
+    restart: unless-stopped
+    ports:
+      # 避开本机已占用的 8848
+      - "18848:8848"
+      - "9848:9848"
+      - "9849:9849"
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: mysql
+      MYSQL-HOST: host.docker.internal
+      MYSQL-PORT: "3306"
+      MYSQL-DB: nacos
+      MYSQL-USER: root
+      MYSQL-PWD: "123456"
+      JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF-8"
+    networks:
+      - mynet
+
+  # ---------- 业务微服务 ----------
+  jeecg-boot-system:
+    <<: *java-common
+    build:
+      context: ./jeecg-server-cloud/jeecg-system-cloud-start
+    image: jeecg-boot-system-cloud:local
+    container_name: jeecg-system-cloud-start
+    hostname: jeecg-boot-system
+    environment:
+      <<: *java-env
+      SW_AGENT_NAME: jeecg-system
+    ports:
+      - "7001:7001"
+
+  jeecg-boot-gateway:
+    <<: *java-common
+    build:
+      context: ./jeecg-server-cloud/jeecg-cloud-gateway
+    image: jeecg-boot-gateway:local
+    container_name: jeecg-boot-gateway
+    hostname: jeecg-boot-gateway
+    depends_on:
+      sw-agent-init:
+        condition: service_completed_successfully
+      skywalking-oap:
+        condition: service_started
+      jeecg-boot-nacos:
+        condition: service_started
+      jeecg-boot-system:
+        condition: service_started
+    environment:
+      <<: *java-env
+      SW_AGENT_NAME: jeecg-gateway
+    ports:
+      - "9999:9999"
+
+  jeecg-boot-user:
+    <<: *java-common
+    build:
+      context: ./jeecg-server-cloud/jeecg-user-cloud-start
+    image: jeecg-boot-user-cloud:local
+    container_name: jeecg-user-cloud-start
+    hostname: jeecg-boot-user
+    profiles: ["full"]
+    environment:
+      <<: *java-env
+      SW_AGENT_NAME: jeecg-user
+
+  jeecg-boot-cuisine:
+    <<: *java-common
+    build:
+      context: ./jeecg-server-cloud/jeecg-cuisine-cloud-start
+    image: jeecg-boot-cuisine-cloud:local
+    container_name: jeecg-cuisine-cloud-start
+    hostname: jeecg-boot-cuisine
+    profiles: ["full"]
+    environment:
+      <<: *java-env
+      SW_AGENT_NAME: jeecg-cuisine
+
+  jeecg-boot-interaction:
+    <<: *java-common
+    build:
+      context: ./jeecg-server-cloud/jeecg-interaction-cloud-start
+    image: jeecg-boot-interaction-cloud:local
+    container_name: jeecg-interaction-cloud-start
+    hostname: jeecg-boot-interaction
+    profiles: ["full"]
+    environment:
+      <<: *java-env
+      SW_AGENT_NAME: jeecg-interaction
+
+  jeecg-boot-support:
+    <<: *java-common
+    build:
+      context: ./jeecg-server-cloud/jeecg-support-cloud-start
+    image: jeecg-boot-support-cloud:local
+    container_name: jeecg-support-cloud-start
+    hostname: jeecg-boot-support
+    profiles: ["full"]
+    environment:
+      <<: *java-env
+      SW_AGENT_NAME: jeecg-support
+
+  jeecg-boot-ai:
+    <<: *java-common
+    build:
+      context: ./jeecg-server-cloud/jeecg-ai-cloud-start
+    image: jeecg-boot-ai-cloud:local
+    container_name: jeecg-ai-cloud-start
+    hostname: jeecg-boot-ai
+    profiles: ["full"]
+    environment:
+      <<: *java-env
+      SW_AGENT_NAME: jeecg-ai
+
+  # ---------- 前端（./jeecg-server-cloud/web/dist）----------
+  jeecg-vue:
+    build:
+      context: ./jeecg-server-cloud/web
+      dockerfile: Dockerfile
+    image: jeecgboot-vue3-cloud:local
+    container_name: jeecgboot-vue3-nginx-cloud
+    hostname: jeecg-vue
+    restart: unless-stopped
+    depends_on:
+      - jeecg-boot-gateway
+    ports:
+      - "3100:80"
+    networks:
+      - mynet
+
+networks:
+  mynet:
+    external: true
+    name: mynet
+
+volumes:
+  sw_agent:
+    name: jeecg_sw_agent

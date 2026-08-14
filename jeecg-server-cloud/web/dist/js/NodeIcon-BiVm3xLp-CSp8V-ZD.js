@@ -1,0 +1,1 @@
+import{d as p,B as a,y as s,A as t,u}from"./vue-vendor-DFhZZw5k.js";import{h as c}from"./index-Crt100Db-CDbHzweT.js";const l={key:0},f=p({__name:"NodeIcon",props:{type:{type:String,required:!0}},setup(o){const r=o,e=c.get(r.type),n=e==null;return(m,d)=>n?(t(),a("span",l,"-")):(t(),s(u(e),{key:1}))}});export{f as default};

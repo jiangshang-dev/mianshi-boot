@@ -1,0 +1,1 @@
+import{d as o,y as e,A as r}from"./vue-vendor-DFhZZw5k.js";import i from"./NodeIcon-ClJ5GSWn-JO3r4Kjm.js";import"./index-DDqjmOOG.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";const p=o({__name:"ClassifierIcon",setup(t){return(a,c)=>(r(),e(i,{icon:"mingcute:classify-3-fill",color:"#12c499"}))}});export{p as default};

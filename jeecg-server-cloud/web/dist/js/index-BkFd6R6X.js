@@ -1,0 +1,1 @@
+import{l as t}from"./index-DDqjmOOG.js";import{T as n,_ as o}from"./DirectoryTree-ChAxytrA.js";import{V as m}from"./index-DF1pMQlF.js";const r=m,i=t(n,{DirectoryTree:o,TreeNode:r,install:e=>(e.component(n.name,n),e.component(r.name,r),e.component(o.name,o),e)});export{i as _};

@@ -1,0 +1,1 @@
+import{e as o}from"./vue-vendor-DFhZZw5k.js";import{I as r}from"./index-DDqjmOOG.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";function c({text:n}){return n?o(r,{icon:"ant-design:"+n},null):""}export{c as getButtonIconRender};

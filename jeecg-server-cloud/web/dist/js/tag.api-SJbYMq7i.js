@@ -1,0 +1,1 @@
+import{d as s}from"./index-DDqjmOOG.js";const d=e=>s.get({url:"/sys/fd/recipeTag/list",params:e}),r=e=>s.get({url:"/sys/fd/recipeTag/queryById",params:e}),g=(e,t)=>s.post({url:t?"/sys/fd/recipeTag/edit":"/sys/fd/recipeTag/add",params:e}),i=(e,t)=>s.delete({url:"/sys/fd/recipeTag/delete",params:e},{joinParamsToUrl:!0}).then(t);export{r as a,i as d,d as g,g as s};

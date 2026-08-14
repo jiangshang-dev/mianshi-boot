@@ -1,0 +1,1 @@
+const e=()=>typeof Promise!="undefined"?Promise.resolve():typeof window!="undefined"&&typeof window.Promise!="undefined"?(Promise=window.Promise,Promise.resolve()):Promise.reject(new Error("Promise is not available"));export{e as default,e as ensurePromise};

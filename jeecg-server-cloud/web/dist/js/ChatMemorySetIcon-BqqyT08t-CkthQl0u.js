@@ -1,0 +1,1 @@
+import{y as o,A as t}from"./vue-vendor-DFhZZw5k.js";import r from"./NodeIcon-ClJ5GSWn-JO3r4Kjm.js";import"./index-DDqjmOOG.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";const s={__name:"ChatMemorySetIcon",setup(e){return(m,a)=>(t(),o(r,{icon:"mdi:head-plus",color:"#4165d7"}))}};export{s as default};

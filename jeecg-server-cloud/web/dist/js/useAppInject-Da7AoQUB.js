@@ -1,0 +1,1 @@
+import{ak as o}from"./index-DDqjmOOG.js";import{c as t,u as r}from"./vue-vendor-DFhZZw5k.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";function u(){const e=o();return{getIsMobile:t(()=>r(e.isMobile))}}export{u as useAppInject};

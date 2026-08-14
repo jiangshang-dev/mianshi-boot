@@ -1,0 +1,1 @@
+import{d as o,y as e,A as t}from"./vue-vendor-DFhZZw5k.js";import r from"./NodeIcon-ClJ5GSWn-JO3r4Kjm.js";import"./index-DDqjmOOG.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";const l=o({__name:"KnowledgeWriteIcon",setup(n){return(m,a)=>(t(),e(r,{icon:"mdi:file-document-add",color:"#4165d7"}))}});export{l as default};

@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: jeecg-search
+  profiles:
+    active: '@profile.name@'

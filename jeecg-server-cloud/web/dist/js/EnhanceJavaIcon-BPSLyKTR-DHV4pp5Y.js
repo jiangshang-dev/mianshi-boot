@@ -1,0 +1,1 @@
+import{d as o,y as t,A as e}from"./vue-vendor-DFhZZw5k.js";import a from"./NodeIcon-ClJ5GSWn-JO3r4Kjm.js";import"./index-DDqjmOOG.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";const d=o({__name:"EnhanceJavaIcon",setup(n){return(r,c)=>(e(),t(a,{icon:"ant-design:java-outlined",color:"#33c9ff","stroke-width":32}))}});export{d as default};

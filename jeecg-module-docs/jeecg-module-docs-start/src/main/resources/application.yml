@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: jeecg-docs
+  config:
+    import: optional:classpath:config/application-liteflow.yml
+  profiles:
+    active: '@profile.name@'

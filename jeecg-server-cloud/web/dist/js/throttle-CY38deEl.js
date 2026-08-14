@@ -1,0 +1,1 @@
+import{ae as n,af as l}from"./index-DDqjmOOG.js";var g="Expected a function";function d(i,t,e){var r=!0,a=!0;if(typeof i!="function")throw new TypeError(g);return n(e)&&(r="leading"in e?!!e.leading:r,a="trailing"in e?!!e.trailing:a),l(i,t,{leading:r,maxWait:t,trailing:a})}export{d as t};

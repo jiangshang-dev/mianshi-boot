@@ -1,0 +1,1 @@
+import{d as o,y as e,A as r}from"./vue-vendor-DFhZZw5k.js";import t from"./NodeIcon-ClJ5GSWn-JO3r4Kjm.js";import"./index-DDqjmOOG.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";const s=o({__name:"SubflowIcon",setup(n){return(p,c)=>(r(),e(t,{icon:"hugeicons:flow",color:"#fd9d2f"}))}});export{s as default};

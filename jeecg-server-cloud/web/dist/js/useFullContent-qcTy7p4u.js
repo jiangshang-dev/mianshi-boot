@@ -1,0 +1,1 @@
+import{p as u,c as n,u as s}from"./vue-vendor-DFhZZw5k.js";import{a3 as c}from"./index-DDqjmOOG.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";const i=()=>{const e=c(),o=u(),{currentRoute:r}=o;return{getFullContent:n(()=>{const t=s(r).query;return t&&Reflect.has(t,"__full__")?!0:e.getProjectConfig.fullContent})}};export{i as useFullContent};

@@ -1,0 +1,1 @@
+import{y as o,A as r}from"./vue-vendor-DFhZZw5k.js";import e from"./NodeIcon-ClJ5GSWn-JO3r4Kjm.js";import"./index-DDqjmOOG.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";const f={__name:"VarMergeIcon",setup(t){return(c,m)=>(r(),o(e,{icon:"mdi:merge",color:"#33c9ff"}))}};export{f as default};

@@ -1,0 +1,1 @@
+import{V as o,W as n}from"./index-DDqjmOOG.js";import"./vue-vendor-DFhZZw5k.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";const t=Symbol();function i(e){return o(e,t,{native:!0})}function c(){return n(t)}export{i as createPageContext,c as usePageContext};

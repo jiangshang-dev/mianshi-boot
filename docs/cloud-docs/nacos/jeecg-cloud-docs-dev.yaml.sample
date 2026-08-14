@@ -1,0 +1,49 @@
+# 云文档业务覆盖配置样本
+# 在 Nacos 创建：
+#   DataId = jeecg-cloud-docs-dev.yaml
+#   Group  = DEFAULT_GROUP
+#   格式   = YAML
+# 各 *-cloud-start 的 spring.config.import 增加：
+#   - optional:nacos:jeecg-cloud-docs-dev.yaml
+
+spring:
+  data:
+    mongodb:
+      uri: mongodb://127.0.0.1:27017/jeecg_cloud_docs
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password:
+  elasticsearch:
+    uris: http://127.0.0.1:9200
+
+cloud-docs:
+  # 单体联调指向 user-start；微服务可改为网关或留空走 Feign 服务名
+  user-service-url: http://127.0.0.1:8080/jeecg-boot
+  prompt:
+    # true：Nacos 提示词未注入时用 classpath 样本；生产建议 false
+    use-sample-fallback: true
+    polish: ""
+    write: ""
+    chat: ""
+    bitable: ""
+
+agentscope:
+  demo:
+    llm:
+      base-url: https://api.deepseek.com/v1
+      model-name: deepseek-chat
+      api-key: EMPTY
+      stream: true
+    agent-name: cloud-docs-assistant
+    workspace: ./.agentscope/workspace
+    redis:
+      key-prefix: jeecg-ai:session:
+    memory:
+      compaction-enabled: true
+      compaction-trigger-messages: 30
+      compaction-keep-messages: 10
+
+jeecg:
+  shiro:
+    excludeUrls: /docs/share/public/**

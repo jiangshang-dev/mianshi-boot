@@ -1,0 +1,1 @@
+import{d as o,y as e,A as t}from"./vue-vendor-DFhZZw5k.js";import r from"./NodeIcon-ClJ5GSWn-JO3r4Kjm.js";import"./index-DDqjmOOG.js";import"./emoji-mart-vue-fast-rDYYzoh5.js";const f=o({__name:"LoopBreakIcon",setup(c){return(n,i)=>(t(),e(r,{icon:"ic:baseline-stop-circle",color:"#ff5c5c","stroke-width":0}))}});export{f as default};
