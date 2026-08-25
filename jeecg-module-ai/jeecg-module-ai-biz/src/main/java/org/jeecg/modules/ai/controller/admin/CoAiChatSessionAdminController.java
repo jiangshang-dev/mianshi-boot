@@ -42,6 +42,7 @@ public class CoAiChatSessionAdminController extends JeecgController<CoAiChatSess
         String username = query.getUsername();
         query.setScene(null);
         query.setUsername(null);
+        query.setUserId(null);
         QueryWrapper<CoAiChatSession> qw = QueryGenerator.initQueryWrapper(query, req.getParameterMap());
         if ("interview".equals(scene)) {
             qw.eq("question_id", "interview");
