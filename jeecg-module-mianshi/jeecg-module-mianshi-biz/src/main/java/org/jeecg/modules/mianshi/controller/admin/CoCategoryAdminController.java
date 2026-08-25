@@ -122,5 +122,6 @@ public class CoCategoryAdminController extends JeecgController<CoCategory, CoCat
         if (entity.getArticleCount() == null) {
             entity.setArticleCount(0);
         }
+        entity.setParentId(null);
     }
 }

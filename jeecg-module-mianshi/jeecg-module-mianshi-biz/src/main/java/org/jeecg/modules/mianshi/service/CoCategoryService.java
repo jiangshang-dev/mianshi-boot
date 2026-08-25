@@ -17,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,9 +32,6 @@ public class CoCategoryService extends ServiceImpl<CoCategoryMapper, CoCategory>
     public List<String> listSelfAndChildIds(String categoryId) {
         List<String> ids = new ArrayList<>();
         ids.add(categoryId);
-        List<CoCategory> children = list(new LambdaQueryWrapper<CoCategory>()
-                .eq(CoCategory::getParentId, categoryId));
-        children.forEach(c -> ids.add(c.getId()));
         return ids;
     }
 
@@ -88,42 +84,21 @@ public class CoCategoryService extends ServiceImpl<CoCategoryMapper, CoCategory>
     public List<CategoryVo> listAppCategories() {
         List<CoCategory> all = list(new LambdaQueryWrapper<CoCategory>()
                 .eq(CoCategory::getStatus, 1)
-                .orderByAsc(CoCategory::getOrderNum));
-
-        Map<String, List<CoCategory>> childrenMap = all.stream()
-                .filter(c -> StringUtils.isNotBlank(c.getParentId()))
-                .collect(Collectors.groupingBy(CoCategory::getParentId));
-
-        return all.stream()
-                .filter(c -> StringUtils.isBlank(c.getParentId()))
-                .sorted(Comparator.comparingInt(c -> c.getOrderNum() == null ? 0 : c.getOrderNum()))
-                .map(parent -> toVo(parent, childrenMap.getOrDefault(parent.getId(), List.of())))
-                .collect(Collectors.toList());
+                .orderByAsc(CoCategory::getGroupName)
+                .orderByAsc(CoCategory::getOrderNum)
+                .orderByAsc(CoCategory::getName));
+        return all.stream().map(this::toFlatVo).collect(Collectors.toList());
     }
 
-    private CategoryVo toVo(CoCategory parent, List<CoCategory> children) {
+    private CategoryVo toFlatVo(CoCategory category) {
         CategoryVo vo = new CategoryVo();
-        vo.setId(parent.getId());
-        vo.setName(parent.getName());
-        vo.setIcon(parent.getIcon());
-        vo.setOrder(parent.getOrderNum());
-        vo.setGroup(parent.getGroupName());
-        vo.setParentId(parent.getParentId());
-        vo.setArticleCount(parent.getArticleCount());
-
-        List<CategoryVo.SubCategoryVo> childVos = new ArrayList<>();
-        children.stream()
-                .sorted(Comparator.comparingInt(c -> c.getOrderNum() == null ? 0 : c.getOrderNum()))
-                .forEach(child -> {
-                    CategoryVo.SubCategoryVo sub = new CategoryVo.SubCategoryVo();
-                    sub.setId(child.getId());
-                    sub.setName(child.getName());
-                    sub.setParentId(child.getParentId());
-                    sub.setPath(StringUtils.defaultIfBlank(child.getPath(), child.getId()));
-                    sub.setArticleCount(child.getArticleCount());
-                    childVos.add(sub);
-                });
-        vo.setChildren(childVos);
+        vo.setId(category.getId());
+        vo.setName(category.getName());
+        vo.setIcon(category.getIcon());
+        vo.setOrder(category.getOrderNum());
+        vo.setGroup(category.getGroupName());
+        vo.setArticleCount(category.getArticleCount());
+        vo.setChildren(List.of());
         return vo;
     }
 }

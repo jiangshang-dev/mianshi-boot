@@ -1,6 +1,8 @@
 package org.jeecg.modules.mianshi.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -33,7 +35,7 @@ public class CoCategory implements Serializable {
     private String name;
     @Excel(name = "图标", width = 8)
     private String icon;
-    @Excel(name = "父分类", width = 16)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String parentId;
     @Excel(name = "分组", width = 14)
     private String groupName;
