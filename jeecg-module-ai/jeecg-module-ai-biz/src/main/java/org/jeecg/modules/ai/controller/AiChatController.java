@@ -25,7 +25,7 @@ public class AiChatController {
     private final AiChatService aiChatService;
 
     /**
-     * 题目 AI 问答（流式）。直接返回 Flux，禁止 SseEmitter、禁止等模型全部生成完再写响应。
+     * 题目AI问答
      */
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<AiChatChunk> chat(@RequestBody AiChatRequest request, HttpServletResponse response) {
