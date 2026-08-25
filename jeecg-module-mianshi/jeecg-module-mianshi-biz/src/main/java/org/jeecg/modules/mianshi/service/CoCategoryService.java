@@ -35,6 +35,18 @@ public class CoCategoryService extends ServiceImpl<CoCategoryMapper, CoCategory>
         return ids;
     }
 
+    public List<String> listIdsByGroup(String groupName) {
+        if (StringUtils.isBlank(groupName)) {
+            return List.of();
+        }
+        return list(new LambdaQueryWrapper<CoCategory>()
+                .eq(CoCategory::getGroupName, groupName)
+                .select(CoCategory::getId))
+                .stream()
+                .map(CoCategory::getId)
+                .collect(Collectors.toList());
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public int remapLetterIds() {
         List<CoCategory> all = list();

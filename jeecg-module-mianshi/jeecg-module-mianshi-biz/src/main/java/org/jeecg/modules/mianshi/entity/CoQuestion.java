@@ -1,6 +1,7 @@
 package org.jeecg.modules.mianshi.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -34,6 +35,9 @@ public class CoQuestion implements Serializable {
     private String categoryId;
     @Excel(name = "分类名称", width = 16)
     private String categoryName;
+    /** 分类类型：技能 / 公司 / 专项，仅查询与展示 */
+    @TableField(exist = false)
+    private String categoryGroup;
     @Excel(name = "标签", width = 20)
     private String tags;
     @Excel(name = "难度", width = 10)

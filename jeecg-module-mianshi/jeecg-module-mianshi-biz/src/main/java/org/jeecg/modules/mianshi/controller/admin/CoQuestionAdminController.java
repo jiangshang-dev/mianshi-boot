@@ -39,8 +39,10 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
                                     @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
                                     @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize,
                                     HttpServletRequest req) {
-        QueryWrapper<CoQuestion> qw = QueryGenerator.initQueryWrapper(query, req.getParameterMap());
-        return Result.OK(service.page(new Page<>(pageNo, pageSize), qw));
+        QueryWrapper<CoQuestion> qw = buildQuery(query, req);
+        IPage<CoQuestion> page = service.page(new Page<>(pageNo, pageSize), qw);
+        service.fillCategoryMeta(page.getRecords());
+        return Result.OK(page);
     }
 
     @AutoLog(value = "题目管理-添加")
@@ -87,6 +89,7 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
         if (entity == null) {
             return Result.error("未找到对应数据");
         }
+        service.fillCategoryMeta(entity);
         return Result.OK(entity);
     }
 
@@ -110,12 +113,27 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
         if (entity.getViewCount() == null) {
             entity.setViewCount(0);
         }
-        if (StringUtils.isNotBlank(entity.getCategoryName()) || StringUtils.isBlank(entity.getCategoryId())) {
+        if (StringUtils.isBlank(entity.getCategoryId())) {
             return;
         }
         CoCategory cat = categoryService.getById(entity.getCategoryId());
         if (cat != null) {
             entity.setCategoryName(cat.getName());
         }
+    }
+
+    private QueryWrapper<CoQuestion> buildQuery(CoQuestion query, HttpServletRequest req) {
+        String group = query.getCategoryGroup();
+        query.setCategoryGroup(null);
+        QueryWrapper<CoQuestion> qw = QueryGenerator.initQueryWrapper(query, req.getParameterMap());
+        if (StringUtils.isNotBlank(group) && StringUtils.isBlank(query.getCategoryId())) {
+            java.util.List<String> ids = categoryService.listIdsByGroup(group);
+            if (ids.isEmpty()) {
+                qw.eq("id", "0");
+            } else {
+                qw.in("category_id", ids);
+            }
+        }
+        return qw;
     }
 }

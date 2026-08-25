@@ -3,6 +3,7 @@ package org.jeecg.modules.mianshi.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.apache.commons.lang3.StringUtils;
+import org.jeecg.modules.mianshi.entity.CoCategory;
 import org.jeecg.modules.mianshi.entity.CoQuestion;
 import org.jeecg.modules.mianshi.mapper.CoQuestionMapper;
 import org.jeecg.modules.mianshi.util.MianshiJsonUtil;
@@ -11,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -73,6 +75,37 @@ public class CoQuestionService extends ServiceImpl<CoQuestionMapper, CoQuestion>
         return getOne(new LambdaQueryWrapper<CoQuestion>()
                 .eq(CoQuestion::getId, id)
                 .eq(CoQuestion::getStatus, 1), false);
+    }
+
+    public void fillCategoryMeta(CoQuestion record) {
+        if (record != null) {
+            fillCategoryMeta(List.of(record));
+        }
+    }
+
+    public void fillCategoryMeta(List<CoQuestion> records) {
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+        List<String> ids = records.stream()
+                .map(CoQuestion::getCategoryId)
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return;
+        }
+        Map<String, CoCategory> map = categoryService.listByIds(ids).stream()
+                .collect(Collectors.toMap(CoCategory::getId, c -> c, (a, b) -> a));
+        for (CoQuestion question : records) {
+            CoCategory category = map.get(question.getCategoryId());
+            if (category != null) {
+                question.setCategoryGroup(category.getGroupName());
+                if (StringUtils.isBlank(question.getCategoryName())) {
+                    question.setCategoryName(category.getName());
+                }
+            }
+        }
     }
 
     private QuestionAppVo toVo(CoQuestion q) {
