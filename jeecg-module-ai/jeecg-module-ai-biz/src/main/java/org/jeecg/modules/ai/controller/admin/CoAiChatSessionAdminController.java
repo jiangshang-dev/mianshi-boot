@@ -14,10 +14,14 @@ import org.jeecg.common.system.base.controller.JeecgController;
 import org.jeecg.common.system.query.QueryGenerator;
 import org.jeecg.modules.ai.entity.CoAiChatSession;
 import org.jeecg.modules.ai.service.CoAiChatSessionService;
+import org.jeecg.modules.ai.service.CoAiHistoryService;
+import org.jeecg.modules.ai.vo.AiMessageAppVo;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.ModelAndView;
 
 import java.util.Arrays;
+import java.util.List;
 
 @Slf4j
 @Tag(name = "码上Offer-AI会话")
@@ -25,14 +29,42 @@ import java.util.Arrays;
 @RequestMapping("/mianshi/aiSession")
 public class CoAiChatSessionAdminController extends JeecgController<CoAiChatSession, CoAiChatSessionService> {
 
+    @Autowired
+    private CoAiHistoryService historyService;
+
     @Operation(summary = "AI会话-分页列表")
     @GetMapping("/list")
     public Result<IPage<CoAiChatSession>> list(CoAiChatSession query,
                                                @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
                                                @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize,
                                                HttpServletRequest req) {
+        String scene = query.getScene();
+        String username = query.getUsername();
+        query.setScene(null);
+        query.setUsername(null);
         QueryWrapper<CoAiChatSession> qw = QueryGenerator.initQueryWrapper(query, req.getParameterMap());
-        return Result.OK(service.page(new Page<>(pageNo, pageSize), qw));
+        if ("interview".equals(scene)) {
+            qw.eq("question_id", "interview");
+        } else if ("chat".equals(scene)) {
+            qw.ne("question_id", "interview");
+        }
+        if (org.apache.commons.lang3.StringUtils.isNotBlank(username)) {
+            java.util.List<String> ids = service.getBaseMapper().findUserIdsByKeyword(username.trim());
+            if (ids == null || ids.isEmpty()) {
+                qw.apply("1 = 0");
+            } else {
+                qw.in("user_id", ids);
+            }
+        }
+        IPage<CoAiChatSession> page = service.page(new Page<>(pageNo, pageSize), qw);
+        fillMeta(page.getRecords());
+        return Result.OK(page);
+    }
+
+    @Operation(summary = "AI会话-对话明细")
+    @GetMapping("/messages")
+    public Result<List<AiMessageAppVo>> messages(@RequestParam String sessionId) {
+        return Result.OK(historyService.listMessages(null, sessionId));
     }
 
     @AutoLog(value = "AI会话-添加")
@@ -85,5 +117,16 @@ public class CoAiChatSessionAdminController extends JeecgController<CoAiChatSess
     @RequestMapping(value = "/importExcel", method = RequestMethod.POST)
     public Result<?> importExcel(HttpServletRequest request, HttpServletResponse response) {
         return super.importExcel(request, response, CoAiChatSession.class);
+    }
+
+    private void fillMeta(List<CoAiChatSession> records) {
+        if (records == null) {
+            return;
+        }
+        for (CoAiChatSession record : records) {
+            record.setScene(CoAiHistoryService.sceneLabel(record.getQuestionId()));
+            String name = service.getBaseMapper().findNickname(record.getUserId());
+            record.setUsername(org.apache.commons.lang3.StringUtils.defaultIfBlank(name, record.getUserId()));
+        }
     }
 }

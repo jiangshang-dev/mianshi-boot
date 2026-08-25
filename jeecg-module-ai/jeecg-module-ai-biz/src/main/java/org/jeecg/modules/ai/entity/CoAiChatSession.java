@@ -1,6 +1,7 @@
 package org.jeecg.modules.ai.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -34,4 +35,10 @@ public class CoAiChatSession implements Serializable {
     @Excel(name = "题目标题", width = 40)
     private String questionTitle;
     private String airagAppId;
+    /** 用户昵称，仅查询展示 */
+    @TableField(exist = false)
+    private String username;
+    /** chat / interview，仅查询 */
+    @TableField(exist = false)
+    private String scene;
 }

@@ -77,6 +77,9 @@ public class AiInterviewService {
         if (!properties.isApiKeyConfigured()) {
             return Flux.just(AiChatChunk.error(null, "AI 服务未配置，请设置环境变量 LLM_API_KEY", "", "", System.currentTimeMillis()));
         }
+        if (StringUtils.isBlank(request.getUserId())) {
+            return Flux.just(AiChatChunk.error(null, "请先登录后再使用 AI 面试", "", "", System.currentTimeMillis()));
+        }
 
         String action = StringUtils.defaultIfBlank(request.getAction(),
                 StringUtils.isBlank(request.getMessage()) ? "start" : "chat");
@@ -216,7 +219,7 @@ public class AiInterviewService {
             }
         }
         CoAiChatSession session = new CoAiChatSession();
-        session.setUserId(request.getUserId());
+        session.setUserId(StringUtils.defaultIfBlank(request.getUserId(), "anonymous"));
         session.setQuestionId(QUESTION_ID);
         session.setQuestionTitle(title);
         session.setCreateTime(new Date());

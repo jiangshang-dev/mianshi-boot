@@ -198,6 +198,8 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/api/interview/options/**", "anon");
         filterChainDefinitionMap.put("/api/study", "anon");
         filterChainDefinitionMap.put("/api/study/**", "anon");
+        filterChainDefinitionMap.put("/api/favorites", "anon");
+        filterChainDefinitionMap.put("/api/favorites/**", "anon");
         // App 用户登录（自建 JWT，不走 Jeecg X-Access-Token）
         filterChainDefinitionMap.put("/user/auth/**", "anon");
         filterChainDefinitionMap.put("/user/profile", "anon");
