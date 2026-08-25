@@ -104,6 +104,7 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
             if (user == null) {
                 throw new JeecgBootException("用户不存在");
             }
+            assertAccountActive(user);
             // 更新授权信息
             existingAuth.setCredential(loginDTO.getCredential());
             existingAuth.setNickname(loginDTO.getNickname());
@@ -174,10 +175,7 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
             updateById(user);
         }
 
-        // 4. 检查账号状态
-        if (user.getStatus() == null || user.getStatus() != 1) {
-            throw new JeecgBootException("账号已被禁用或已注销");
-        }
+        assertAccountActive(user);
 
         // 5. 生成登录Token
         String token = generateToken(user);
@@ -203,10 +201,7 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
             throw new JeecgBootException("账号或密码错误");
         }
 
-        // 2. 检查账号状态
-        if (user.getStatus() == null || user.getStatus() != 1) {
-            throw new JeecgBootException("账号已被禁用或已注销");
-        }
+        assertAccountActive(user);
 
         // 3. 验证密码
         if (!hasPassword(user)) {
@@ -362,9 +357,7 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
             throw new JeecgBootException("用户不存在");
         }
 
-        if (user.getStatus() == null || user.getStatus() != 1) {
-            throw new JeecgBootException("账号已被禁用或已注销");
-        }
+        assertAccountActive(user);
 
         if (!JwtUtil.verify(token, username, user.getPassword())) {
             throw new JeecgBootException("Token无效或已过期");
@@ -598,6 +591,12 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
         return user.getPassword().equals(encoded);
     }
 
+    private void assertAccountActive(FdUser user) {
+        if (user.getStatus() == null || user.getStatus() != 1) {
+            throw new JeecgBootException("账号已被禁用，无法登录");
+        }
+    }
+
     private void setPlainPassword(FdUser user, String plainPassword) {
         String salt = oConvertUtils.randomGen(8);
         user.setSalt(salt);
@@ -620,9 +619,7 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
         if (user == null) {
             throw new JeecgBootException("用户不存在");
         }
-        if (user.getStatus() == null || user.getStatus() != 1) {
-            throw new JeecgBootException("账号已被禁用或已注销");
-        }
+        assertAccountActive(user);
         if (!JwtUtil.verify(token, username, user.getPassword())) {
             throw new JeecgBootException("Token无效或已过期");
         }

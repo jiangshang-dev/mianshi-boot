@@ -158,8 +158,12 @@ public class UserLoginController {
      */
     @Operation(summary = "获取当前用户信息")
     @GetMapping("/info")
-    public Result<UserInfoVO> getUserInfo(@RequestHeader("Authorization") String authorization) {
-        return Result.ok(userService.getUserInfo(authorization));
+    public Result<UserInfoVO> getUserInfo(@RequestHeader(value = "Authorization", required = false) String authorization) {
+        try {
+            return Result.ok(userService.getUserInfo(authorization));
+        } catch (Exception e) {
+            return Result.error(e.getMessage());
+        }
     }
 
     /**
