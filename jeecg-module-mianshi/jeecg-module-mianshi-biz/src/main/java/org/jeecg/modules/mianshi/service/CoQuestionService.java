@@ -23,11 +23,25 @@ public class CoQuestionService extends ServiceImpl<CoQuestionMapper, CoQuestion>
 
     public List<QuestionAppVo> listHot(int limit) {
         int size = limit <= 0 ? 8 : Math.min(limit, 50);
-        List<CoQuestion> list = list(new LambdaQueryWrapper<CoQuestion>()
+        List<CoQuestion> list = new java.util.ArrayList<>(list(new LambdaQueryWrapper<CoQuestion>()
                 .eq(CoQuestion::getStatus, 1)
                 .eq(CoQuestion::getHot, 1)
                 .orderByDesc(CoQuestion::getViewCount)
-                .last("LIMIT " + size));
+                .orderByDesc(CoQuestion::getCreateTime)
+                .last("LIMIT " + size)));
+        if (list.size() < size) {
+            List<String> ids = list.stream().map(CoQuestion::getId).collect(Collectors.toList());
+            LambdaQueryWrapper<CoQuestion> extra = new LambdaQueryWrapper<CoQuestion>()
+                    .eq(CoQuestion::getStatus, 1);
+            if (!ids.isEmpty()) {
+                extra.notIn(CoQuestion::getId, ids);
+            }
+            extra.orderByDesc(CoQuestion::getHot)
+                    .orderByDesc(CoQuestion::getViewCount)
+                    .orderByDesc(CoQuestion::getCreateTime)
+                    .last("LIMIT " + (size - list.size()));
+            list.addAll(list(extra));
+        }
         return list.stream().map(this::toVo).collect(Collectors.toList());
     }
 

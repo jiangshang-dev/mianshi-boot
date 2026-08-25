@@ -34,7 +34,9 @@ public class CoCategoryAdminController extends JeecgController<CoCategory, CoCat
                                     @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize,
                                     HttpServletRequest req) {
         QueryWrapper<CoCategory> qw = QueryGenerator.initQueryWrapper(query, req.getParameterMap());
-        return Result.OK(service.page(new Page<>(pageNo, pageSize), qw));
+        IPage<CoCategory> page = service.page(new Page<>(pageNo, pageSize), qw);
+        service.fillArticleCounts(page.getRecords());
+        return Result.OK(page);
     }
 
     @GetMapping("/listAll")

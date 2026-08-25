@@ -99,17 +99,54 @@ public class CoCategoryService extends ServiceImpl<CoCategoryMapper, CoCategory>
                 .orderByAsc(CoCategory::getGroupName)
                 .orderByAsc(CoCategory::getOrderNum)
                 .orderByAsc(CoCategory::getName));
-        return all.stream().map(this::toFlatVo).collect(Collectors.toList());
+        Map<String, Integer> counts = countEnabledQuestions();
+        return all.stream().map(c -> toFlatVo(c, counts)).collect(Collectors.toList());
     }
 
-    private CategoryVo toFlatVo(CoCategory category) {
+    public void fillArticleCounts(List<CoCategory> records) {
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+        Map<String, Integer> counts = countEnabledQuestions();
+        for (CoCategory record : records) {
+            record.setArticleCount(counts.getOrDefault(record.getId(), 0));
+        }
+    }
+
+    public void refreshArticleCount(String categoryId) {
+        if (StringUtils.isBlank(categoryId)) {
+            return;
+        }
+        long n = questionMapper.selectCount(new LambdaQueryWrapper<CoQuestion>()
+                .eq(CoQuestion::getStatus, 1)
+                .eq(CoQuestion::getCategoryId, categoryId));
+        update(new LambdaUpdateWrapper<CoCategory>()
+                .eq(CoCategory::getId, categoryId)
+                .set(CoCategory::getArticleCount, (int) n));
+    }
+
+    private Map<String, Integer> countEnabledQuestions() {
+        List<CoQuestion> rows = questionMapper.selectList(new LambdaQueryWrapper<CoQuestion>()
+                .eq(CoQuestion::getStatus, 1)
+                .select(CoQuestion::getCategoryId));
+        Map<String, Integer> map = new LinkedHashMap<>();
+        for (CoQuestion question : rows) {
+            if (StringUtils.isBlank(question.getCategoryId())) {
+                continue;
+            }
+            map.merge(question.getCategoryId(), 1, Integer::sum);
+        }
+        return map;
+    }
+
+    private CategoryVo toFlatVo(CoCategory category, Map<String, Integer> counts) {
         CategoryVo vo = new CategoryVo();
         vo.setId(category.getId());
         vo.setName(category.getName());
         vo.setIcon(category.getIcon());
         vo.setOrder(category.getOrderNum());
         vo.setGroup(category.getGroupName());
-        vo.setArticleCount(category.getArticleCount());
+        vo.setArticleCount(counts.getOrDefault(category.getId(), 0));
         vo.setChildren(List.of());
         return vo;
     }

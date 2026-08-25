@@ -1,0 +1,33 @@
+package org.jeecg.modules.mianshi.controller.app;
+
+import lombok.RequiredArgsConstructor;
+import org.jeecg.common.api.vo.Result;
+import org.jeecg.modules.mianshi.service.CoStudyService;
+import org.jeecg.modules.mianshi.vo.StudyViewRequest;
+import org.jeecg.modules.mianshi.vo.TodayStudyVo;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/study")
+@RequiredArgsConstructor
+public class CoStudyAppController {
+
+    private final CoStudyService studyService;
+
+    @GetMapping("/today")
+    public Result<TodayStudyVo> today(@RequestParam(required = false) String userId) {
+        return Result.OK(studyService.getToday(userId));
+    }
+
+    @PostMapping("/view")
+    public Result<TodayStudyVo> view(@RequestBody StudyViewRequest req) {
+        String userId = req == null ? null : req.getUserId();
+        String questionId = req == null ? null : req.getQuestionId();
+        return Result.OK(studyService.recordView(userId, questionId));
+    }
+}

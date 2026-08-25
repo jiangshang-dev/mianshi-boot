@@ -54,6 +54,7 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
         }
         fillCategory(entity);
         service.save(entity);
+        categoryService.refreshArticleCount(entity.getCategoryId());
         return Result.OK("添加成功!");
     }
 
@@ -61,8 +62,14 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
     @Operation(summary = "题目管理-编辑")
     @RequestMapping(value = "/edit", method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<String> edit(@RequestBody CoQuestion entity) {
+        CoQuestion old = service.getById(entity.getId());
         fillCategory(entity);
         service.updateById(entity);
+        categoryService.refreshArticleCount(entity.getCategoryId());
+        if (old != null && StringUtils.isNotBlank(old.getCategoryId())
+                && !old.getCategoryId().equals(entity.getCategoryId())) {
+            categoryService.refreshArticleCount(old.getCategoryId());
+        }
         return Result.OK("编辑成功!");
     }
 
@@ -70,7 +77,11 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
     @Operation(summary = "题目管理-删除")
     @DeleteMapping("/delete")
     public Result<String> delete(@RequestParam String id) {
+        CoQuestion old = service.getById(id);
         service.removeById(id);
+        if (old != null) {
+            categoryService.refreshArticleCount(old.getCategoryId());
+        }
         return Result.OK("删除成功!");
     }
 
@@ -78,7 +89,14 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
     @Operation(summary = "题目管理-批量删除")
     @DeleteMapping("/deleteBatch")
     public Result<String> deleteBatch(@RequestParam String ids) {
-        service.removeByIds(Arrays.asList(ids.split(",")));
+        java.util.List<String> idList = Arrays.asList(ids.split(","));
+        java.util.List<CoQuestion> olds = service.listByIds(idList);
+        service.removeByIds(idList);
+        olds.stream()
+                .map(CoQuestion::getCategoryId)
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .forEach(categoryService::refreshArticleCount);
         return Result.OK("批量删除成功!");
     }
 
