@@ -17,7 +17,7 @@ import java.io.Serializable;
  * @Version: V1.0
  */
 @Data
-@TableName("fd_user_auth")
+@TableName("co_user_auth")
 @EqualsAndHashCode(callSuper = false)
 @Accessors(chain = true)
 @Schema(description = "App用户第三方登录授权表")

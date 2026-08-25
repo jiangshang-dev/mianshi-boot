@@ -6,7 +6,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * SSE 流式事件，对齐 ruankao-back EssayGuideStreamEvent。
- * type: think_delta / delta / done / error
+ * type: think_start / think_delta / think_end / delta / done / error
  */
 @Data
 @NoArgsConstructor
@@ -20,8 +20,16 @@ public class AiChatChunk {
     private String sessionId;
     private Long createdAt;
 
+    public static AiChatChunk thinkStart(String sessionId, long createdAt) {
+        return new AiChatChunk("think_start", "", "", "", sessionId, createdAt);
+    }
+
     public static AiChatChunk think(String sessionId, String delta, String markdown, String thinking, long createdAt) {
         return new AiChatChunk("think_delta", delta, markdown, thinking, sessionId, createdAt);
+    }
+
+    public static AiChatChunk thinkEnd(String sessionId, String markdown, String thinking, long createdAt) {
+        return new AiChatChunk("think_end", "", markdown, thinking, sessionId, createdAt);
     }
 
     public static AiChatChunk delta(String sessionId, String delta, String markdown, String thinking, long createdAt) {

@@ -5,5 +5,6 @@ spring:
     import:
       - optional:classpath:config/application-liteflow.yml
       - optional:classpath:application-agentscope.yml
+      - optional:classpath:application-huawei.yml
   profiles:
     active: '@profile.name@'

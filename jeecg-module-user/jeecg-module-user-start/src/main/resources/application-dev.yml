@@ -407,11 +407,10 @@ justauth:
     type: default
     prefix: 'demo::'
     timeout: 1h
-# 华为账号 OAuth（须与 HarmonyOS App module.json5 metadata.client_id 一致）
-# Nacos 若配置了 thirdparty.huawei.* 会覆盖此处
+# 华为账号 OAuth（须与 HarmonyOS App module.json5 metadata.client_id 一致，即 AGC APP ID）
 thirdparty:
   huawei:
-    client-id: '6917609941030203315'
-    client-secret: ''
-    redirect-uri: ''
+    client-id: ${HUAWEI_CLIENT_ID:6917614613964067859}
+    client-secret: ${HUAWEI_OAUTH_CLIENT_SECRET:}
+    redirect-uri: ${HUAWEI_REDIRECT_URI:}
     dev-mode: true

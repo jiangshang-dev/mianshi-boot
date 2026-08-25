@@ -18,7 +18,7 @@ import java.util.Date;
  * @Version: V1.0
  */
 @Data
-@TableName("fd_user")
+@TableName("co_user")
 @EqualsAndHashCode(callSuper = false)
 @Accessors(chain = true)
 @Schema(description = "App用户表")

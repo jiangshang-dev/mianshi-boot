@@ -1,0 +1,11 @@
+# 华为账号登录（个人开发者 / HarmonyOS Account Kit）
+# client-id 必须与 App module.json5 metadata.client_id、AGC OAuth 2.0 Client ID（即 APP ID）一致
+# client-secret 用 AGC「OAuth 2.0 客户端密钥」，不要提交到仓库：export HUAWEI_OAUTH_CLIENT_SECRET=xxx
+# 原生 Account Kit 换 token 不要带 redirect_uri；仅 Web 授权码流程才需要 HUAWEI_REDIRECT_URI
+thirdparty:
+  huawei:
+    client-id: ${HUAWEI_CLIENT_ID:6917614613964067859}
+    client-secret: ${HUAWEI_OAUTH_CLIENT_SECRET:6798d90f96bf34a2dbcb0089dff788e5430ca489ee0dbf58279428e5fdb3fef4}
+    redirect-uri: ${HUAWEI_REDIRECT_URI:http://192.168.1.170:8080/jeecg-boot}
+    token-url: https://oauth-login.cloud.huawei.com/oauth2/v3/token
+    dev-mode: false

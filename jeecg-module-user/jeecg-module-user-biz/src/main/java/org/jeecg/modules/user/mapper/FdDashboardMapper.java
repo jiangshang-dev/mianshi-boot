@@ -13,10 +13,10 @@ import java.util.List;
 @Mapper
 public interface FdDashboardMapper {
 
-    @Select("SELECT COUNT(*) FROM fd_user WHERE status <> -1")
+    @Select("SELECT COUNT(*) FROM co_user WHERE status <> -1")
     Long countTotalUsers();
 
-    @Select("SELECT COUNT(*) FROM fd_user WHERE status <> -1 AND create_time >= #{startTime} AND create_time < #{endTime}")
+    @Select("SELECT COUNT(*) FROM co_user WHERE status <> -1 AND create_time >= #{startTime} AND create_time < #{endTime}")
     Long countUsersBetween(@Param("startTime") Long startTime, @Param("endTime") Long endTime);
 
     @Select("SELECT COUNT(*) FROM fd_member_subscription WHERE status = 1 AND expire_time > #{now}")
@@ -46,7 +46,7 @@ public interface FdDashboardMapper {
     @Select("SELECT COUNT(*) FROM fd_recipe_comment WHERE status = 2 AND del_flag = 0")
     Long countPendingComments();
 
-    @Select("SELECT COUNT(*) FROM fd_user_feedback WHERE status = 0")
+    @Select("SELECT COUNT(*) FROM co_user_feedback WHERE status = 0")
     Long countPendingFeedback();
 
     @Select("SELECT COUNT(*) FROM fd_cs_session WHERE status IN ('WAITING', 'CHATTING')")
@@ -59,7 +59,7 @@ public interface FdDashboardMapper {
             SELECT DATE(FROM_UNIXTIME(create_time / 1000)) AS date,
                    COUNT(*) AS count,
                    NULL AS amount
-            FROM fd_user
+            FROM co_user
             WHERE status <> -1 AND create_time >= #{startTime}
             GROUP BY DATE(FROM_UNIXTIME(create_time / 1000))
             ORDER BY date
@@ -102,7 +102,7 @@ public interface FdDashboardMapper {
                    CONCAT('新用户注册：', IFNULL(u.nickname, u.username)) AS `desc`,
                    u.create_time AS time,
                    'dynamic-avatar-1|svg' AS avatar
-            FROM fd_user u
+            FROM co_user u
             WHERE u.status <> -1
             ORDER BY u.create_time DESC
             LIMIT #{limit}
@@ -149,7 +149,7 @@ public interface FdDashboardMapper {
                    CONCAT('用户反馈：', LEFT(f.content, 40)) AS `desc`,
                    f.create_time AS time,
                    'dynamic-avatar-5|svg' AS avatar
-            FROM fd_user_feedback f
+            FROM co_user_feedback f
             ORDER BY f.create_time DESC
             LIMIT #{limit}
             """)

@@ -232,6 +232,9 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
     @Override
     @Transactional(rollbackFor = Exception.class)
     public LoginResultVO huaweiLogin(HuaweiLoginDTO loginDTO) {
+        if (loginDTO == null) {
+            throw new JeecgBootException("登录参数不能为空");
+        }
         String idToken = loginDTO.getIdToken();
         String accessToken = null;
 
@@ -247,24 +250,32 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
                 }
                 accessToken = tokenResult.getAccessToken();
             } catch (JeecgBootException e) {
-                // OAuth 换 token 失败时，若客户端已带回 idToken 则回退解析（常见于 client_id 配置不一致）
                 if (oConvertUtils.isNotEmpty(loginDTO.getIdToken())) {
                     log.warn("华为 OAuth 换 token 失败，回退使用客户端 idToken: {}", e.getMessage());
                     idToken = loginDTO.getIdToken();
-                } else {
+                } else if (oConvertUtils.isEmpty(loginDTO.getUnionId()) && oConvertUtils.isEmpty(loginDTO.getOpenId())) {
                     throw e;
+                } else {
+                    log.warn("华为 OAuth 换 token 失败，回退使用客户端 OpenID/UnionID: {}", e.getMessage());
                 }
             }
         } else if (huaweiOAuthProperties.isDevMode() && oConvertUtils.isNotEmpty(idToken)) {
-            log.warn("华为 OAuth 未配置密钥，开发模式直接使用客户端 idToken，生产环境请配置 thirdparty.huawei.clientSecret");
-        } else if (oConvertUtils.isNotEmpty(loginDTO.getAuthorizationCode())) {
-            throw new JeecgBootException("华为登录服务未配置，请在 application.yml 配置 thirdparty.huawei.clientId/clientSecret");
-        } else if (oConvertUtils.isEmpty(idToken)) {
+            log.warn("华为 OAuth 未配置密钥，开发模式直接使用客户端 idToken");
+        } else if (oConvertUtils.isEmpty(idToken)
+                && oConvertUtils.isEmpty(loginDTO.getAuthorizationCode())
+                && oConvertUtils.isEmpty(loginDTO.getOpenId())
+                && oConvertUtils.isEmpty(loginDTO.getUnionId())) {
             throw new JeecgBootException("无法获取华为登录凭证，请重试");
         }
 
         String unionId = HuaweiIdTokenUtil.getUnionId(idToken);
         String openId = HuaweiIdTokenUtil.getSub(idToken);
+        if (oConvertUtils.isEmpty(unionId)) {
+            unionId = loginDTO.getUnionId();
+        }
+        if (oConvertUtils.isEmpty(openId)) {
+            openId = loginDTO.getOpenId();
+        }
         String identifier = oConvertUtils.isNotEmpty(unionId) ? unionId : openId;
         if (oConvertUtils.isEmpty(identifier)) {
             throw new JeecgBootException("无法解析华为账号标识，请重试");

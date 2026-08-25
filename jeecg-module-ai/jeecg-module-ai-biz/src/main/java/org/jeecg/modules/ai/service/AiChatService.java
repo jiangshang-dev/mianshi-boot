@@ -103,6 +103,9 @@ public class AiChatService {
                 .userId(userId)
                 .build();
 
+        java.util.concurrent.atomic.AtomicBoolean hadThink = new java.util.concurrent.atomic.AtomicBoolean(false);
+        java.util.concurrent.atomic.AtomicBoolean thinkClosed = new java.util.concurrent.atomic.AtomicBoolean(false);
+
         Flux<AiChatChunk> deltas = agent.streamEvents(userMsg, runtimeContext)
                 .subscribeOn(Schedulers.boundedElastic())
                 .doOnCancel(() -> log.info("题目 AI 已取消, sessionId={}", sessionId))
@@ -112,6 +115,7 @@ public class AiChatService {
                         if (!StringUtils.isNotBlank(delta)) {
                             return;
                         }
+                        hadThink.set(true);
                         preview.append(delta);
                         sink.next(AiChatChunk.think(sessionId, delta, acc.toString(), preview.toString(), createdAt));
                         return;
@@ -120,6 +124,9 @@ public class AiChatService {
                         String delta = textEvent.getDelta();
                         if (!StringUtils.isNotBlank(delta)) {
                             return;
+                        }
+                        if (hadThink.get() && thinkClosed.compareAndSet(false, true)) {
+                            sink.next(AiChatChunk.thinkEnd(sessionId, acc.toString(), preview.toString(), createdAt));
                         }
                         acc.append(delta);
                         sink.next(AiChatChunk.delta(sessionId, delta, acc.toString(), preview.toString(), createdAt));
@@ -130,6 +137,9 @@ public class AiChatService {
                                 ? resultEvent.getResult().getTextContent()
                                 : null;
                         if (StringUtils.isNotBlank(text)) {
+                            if (hadThink.get() && thinkClosed.compareAndSet(false, true)) {
+                                sink.next(AiChatChunk.thinkEnd(sessionId, "", preview.toString(), createdAt));
+                            }
                             acc.append(text);
                             sink.next(AiChatChunk.delta(sessionId, text, acc.toString(), preview.toString(), createdAt));
                         }
@@ -137,7 +147,7 @@ public class AiChatService {
                 });
 
         return Flux.concat(
-                        Flux.just(AiChatChunk.think(sessionId, "正在思考…", "", "正在思考…", createdAt)),
+                        Flux.just(AiChatChunk.thinkStart(sessionId, createdAt)),
                         deltas
                 )
                 .concatWith(Mono.fromSupplier(() -> {

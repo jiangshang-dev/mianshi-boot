@@ -63,7 +63,8 @@ public class HuaweiOAuthClient {
                     e.getStatusCode(), maskClientId(properties.getClientId()), desc);
             if ("client_id not match".equals(desc)) {
                 throw new JeecgBootException(
-                        "华为登录验证失败: client_id 与 App 不一致，请将 thirdparty.huawei.client-id 改为与 HarmonyOS module.json5 中 metadata.client_id 相同（当前 App: 6917609941030203315）");
+                        "华为登录验证失败: client_id 与 App 不一致，请将 thirdparty.huawei.client-id 配成 AGC 的 APP ID / OAuth 2.0 Client ID（当前配置: "
+                                + maskClientId(properties.getClientId()) + "）");
             }
             throw new JeecgBootException("华为登录验证失败: " + desc);
         } catch (JeecgBootException e) {

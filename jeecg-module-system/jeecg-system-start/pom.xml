@@ -50,6 +50,13 @@
             <version>3.9.2</version>
         </dependency>
 
+        <!-- App 用户 / 华为登录 -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-user-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
+
     </dependencies>
 
     <build>

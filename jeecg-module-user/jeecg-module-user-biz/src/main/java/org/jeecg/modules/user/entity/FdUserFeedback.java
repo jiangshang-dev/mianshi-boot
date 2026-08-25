@@ -11,7 +11,7 @@ import java.io.Serializable;
 
 @Data
 @Accessors(chain = true)
-@TableName("fd_user_feedback")
+@TableName("co_user_feedback")
 @Schema(description = "用户意见反馈")
 public class FdUserFeedback implements Serializable {
 
