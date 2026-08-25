@@ -238,13 +238,11 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
         String idToken = loginDTO.getIdToken();
         String accessToken = null;
 
-        boolean hasSecret = oConvertUtils.isNotEmpty(huaweiOAuthProperties.getClientSecret())
-                && oConvertUtils.isNotEmpty(huaweiOAuthProperties.getClientId());
+        boolean hasSecret = oConvertUtils.isNotEmpty(huaweiOAuthProperties.getClientSecret()) && oConvertUtils.isNotEmpty(huaweiOAuthProperties.getClientId());
 
         if (hasSecret && oConvertUtils.isNotEmpty(loginDTO.getAuthorizationCode())) {
             try {
-                HuaweiOAuthClient.HuaweiTokenResult tokenResult =
-                        huaweiOAuthClient.exchangeAuthorizationCode(loginDTO.getAuthorizationCode());
+                HuaweiOAuthClient.HuaweiTokenResult tokenResult = huaweiOAuthClient.exchangeAuthorizationCode(loginDTO.getAuthorizationCode());
                 if (oConvertUtils.isNotEmpty(tokenResult.getIdToken())) {
                     idToken = tokenResult.getIdToken();
                 }
@@ -261,10 +259,8 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
             }
         } else if (huaweiOAuthProperties.isDevMode() && oConvertUtils.isNotEmpty(idToken)) {
             log.warn("华为 OAuth 未配置密钥，开发模式直接使用客户端 idToken");
-        } else if (oConvertUtils.isEmpty(idToken)
-                && oConvertUtils.isEmpty(loginDTO.getAuthorizationCode())
-                && oConvertUtils.isEmpty(loginDTO.getOpenId())
-                && oConvertUtils.isEmpty(loginDTO.getUnionId())) {
+        } else if (oConvertUtils.isEmpty(idToken) && oConvertUtils.isEmpty(loginDTO.getAuthorizationCode())
+                && oConvertUtils.isEmpty(loginDTO.getOpenId()) && oConvertUtils.isEmpty(loginDTO.getUnionId())) {
             throw new JeecgBootException("无法获取华为登录凭证，请重试");
         }
 
@@ -296,7 +292,6 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
         thirdPartyLoginDTO.setNickname(nickname);
         thirdPartyLoginDTO.setAvatar(avatar);
         thirdPartyLoginDTO.setPhone(loginDTO.getPhone());
-
         return thirdPartyLogin(thirdPartyLoginDTO);
     }
 

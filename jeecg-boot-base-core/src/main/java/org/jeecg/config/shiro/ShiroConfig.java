@@ -192,6 +192,10 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/api/questions/**", "anon");
         // Fondia AI 助手：App 用 Authorization Bearer，自检用户态，不走 Jeecg X-Access-Token
         filterChainDefinitionMap.put("/api/ai/**", "anon");
+        filterChainDefinitionMap.put("/api/resume", "anon");
+        filterChainDefinitionMap.put("/api/resume/**", "anon");
+        filterChainDefinitionMap.put("/api/interview/options", "anon");
+        filterChainDefinitionMap.put("/api/interview/options/**", "anon");
         // App 用户登录（自建 JWT，不走 Jeecg X-Access-Token）
         filterChainDefinitionMap.put("/user/auth/**", "anon");
         filterChainDefinitionMap.put("/user/profile", "anon");

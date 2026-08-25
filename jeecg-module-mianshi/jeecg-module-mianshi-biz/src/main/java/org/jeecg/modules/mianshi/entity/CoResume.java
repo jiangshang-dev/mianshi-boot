@@ -1,6 +1,7 @@
 package org.jeecg.modules.mianshi.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -15,7 +16,7 @@ import java.util.Date;
 @Data
 @TableName("co_resume")
 @Schema(description = "用户简历")
-public class CoResume implements Serializable {
+public class CoResume implements Serializable, CoHasUsername {
     @TableId(type = IdType.ASSIGN_ID)
     private String id;
     private String createBy;
@@ -28,6 +29,9 @@ public class CoResume implements Serializable {
     private Date updateTime;
     @Excel(name = "用户ID", width = 20)
     private String userId;
+    @Excel(name = "用户名", width = 20)
+    @TableField(exist = false)
+    private String username;
     @Excel(name = "文件名", width = 24)
     private String fileName;
     @Excel(name = "文件路径", width = 30)

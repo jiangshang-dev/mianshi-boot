@@ -1,9 +1,6 @@
 package org.jeecg.modules.ai.service;
 
 import io.agentscope.core.agent.RuntimeContext;
-import io.agentscope.core.event.AgentResultEvent;
-import io.agentscope.core.event.TextBlockDeltaEvent;
-import io.agentscope.core.event.ThinkingBlockDeltaEvent;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.MsgRole;
 import io.agentscope.core.model.GenerateOptions;
@@ -109,42 +106,8 @@ public class AiChatService {
         Flux<AiChatChunk> deltas = agent.streamEvents(userMsg, runtimeContext)
                 .subscribeOn(Schedulers.boundedElastic())
                 .doOnCancel(() -> log.info("题目 AI 已取消, sessionId={}", sessionId))
-                .<AiChatChunk>handle((event, sink) -> {
-                    if (event instanceof ThinkingBlockDeltaEvent thinkingEvent) {
-                        String delta = thinkingEvent.getDelta();
-                        if (!StringUtils.isNotBlank(delta)) {
-                            return;
-                        }
-                        hadThink.set(true);
-                        preview.append(delta);
-                        sink.next(AiChatChunk.think(sessionId, delta, acc.toString(), preview.toString(), createdAt));
-                        return;
-                    }
-                    if (event instanceof TextBlockDeltaEvent textEvent) {
-                        String delta = textEvent.getDelta();
-                        if (!StringUtils.isNotBlank(delta)) {
-                            return;
-                        }
-                        if (hadThink.get() && thinkClosed.compareAndSet(false, true)) {
-                            sink.next(AiChatChunk.thinkEnd(sessionId, acc.toString(), preview.toString(), createdAt));
-                        }
-                        acc.append(delta);
-                        sink.next(AiChatChunk.delta(sessionId, delta, acc.toString(), preview.toString(), createdAt));
-                        return;
-                    }
-                    if (event instanceof AgentResultEvent resultEvent && acc.isEmpty()) {
-                        String text = resultEvent.getResult() != null
-                                ? resultEvent.getResult().getTextContent()
-                                : null;
-                        if (StringUtils.isNotBlank(text)) {
-                            if (hadThink.get() && thinkClosed.compareAndSet(false, true)) {
-                                sink.next(AiChatChunk.thinkEnd(sessionId, "", preview.toString(), createdAt));
-                            }
-                            acc.append(text);
-                            sink.next(AiChatChunk.delta(sessionId, text, acc.toString(), preview.toString(), createdAt));
-                        }
-                    }
-                });
+                .concatMap(event -> Flux.fromIterable(
+                        AgentEventMapper.map(event, sessionId, createdAt, acc, preview, hadThink, thinkClosed)));
 
         return Flux.concat(
                         Flux.just(AiChatChunk.thinkStart(sessionId, createdAt)),

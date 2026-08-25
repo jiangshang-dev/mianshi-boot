@@ -1,0 +1,22 @@
+package org.jeecg.modules.mianshi.controller.app;
+
+import lombok.RequiredArgsConstructor;
+import org.jeecg.common.api.vo.Result;
+import org.jeecg.modules.mianshi.service.CoInterviewOptionService;
+import org.jeecg.modules.mianshi.vo.AppInterviewOptionsVo;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/interview/options")
+@RequiredArgsConstructor
+public class CoInterviewOptionAppController {
+
+    private final CoInterviewOptionService optionService;
+
+    @GetMapping
+    public Result<AppInterviewOptionsVo> list() {
+        return Result.OK(optionService.listAppOptions());
+    }
+}

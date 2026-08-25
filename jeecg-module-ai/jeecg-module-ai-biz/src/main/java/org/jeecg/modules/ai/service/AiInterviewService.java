@@ -1,9 +1,6 @@
 package org.jeecg.modules.ai.service;
 
 import io.agentscope.core.agent.RuntimeContext;
-import io.agentscope.core.event.AgentResultEvent;
-import io.agentscope.core.event.TextBlockDeltaEvent;
-import io.agentscope.core.event.ThinkingBlockDeltaEvent;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.MsgRole;
 import io.agentscope.core.model.GenerateOptions;
@@ -13,6 +10,7 @@ import io.agentscope.core.tool.Toolkit;
 import io.agentscope.harness.agent.HarnessAgent;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.jeecg.modules.ai.api.IResumeContextProvider;
 import org.jeecg.modules.ai.api.dto.AiChatChunk;
 import org.jeecg.modules.ai.api.dto.AiInterviewRequest;
 import org.jeecg.modules.ai.config.AgentScopeProperties;
@@ -21,6 +19,7 @@ import org.jeecg.modules.ai.entity.CoAiChatMessage;
 import org.jeecg.modules.ai.entity.CoAiChatSession;
 import org.jeecg.modules.ai.mapper.CoAiChatMessageMapper;
 import org.jeecg.modules.ai.mapper.CoAiChatSessionMapper;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -47,6 +46,7 @@ public class AiInterviewService {
     private final AgentStateStore agentStateStore;
     private final CoAiChatSessionMapper sessionMapper;
     private final CoAiChatMessageMapper messageMapper;
+    private final ObjectProvider<IResumeContextProvider> resumeContextProvider;
     private final Path harnessWorkspace;
 
     public AiInterviewService(
@@ -54,12 +54,14 @@ public class AiInterviewService {
             PromptLoader promptLoader,
             AgentStateStore agentStateStore,
             CoAiChatSessionMapper sessionMapper,
-            CoAiChatMessageMapper messageMapper) {
+            CoAiChatMessageMapper messageMapper,
+            ObjectProvider<IResumeContextProvider> resumeContextProvider) {
         this.properties = properties;
         this.promptLoader = promptLoader;
         this.agentStateStore = agentStateStore;
         this.sessionMapper = sessionMapper;
         this.messageMapper = messageMapper;
+        this.resumeContextProvider = resumeContextProvider;
         this.harnessWorkspace = Path.of(System.getProperty("java.io.tmpdir"), "mianshi-harness");
         try {
             Files.createDirectories(this.harnessWorkspace);
@@ -81,6 +83,8 @@ public class AiInterviewService {
         if ("chat".equals(action) && !StringUtils.isNotBlank(request.getMessage())) {
             return Flux.just(AiChatChunk.error(null, "message 不能为空", "", "", System.currentTimeMillis()));
         }
+
+        fillGlobalResume(request);
 
         String title = buildTitle(request);
         CoAiChatSession session = resolveSession(request, title);
@@ -111,42 +115,8 @@ public class AiInterviewService {
         Flux<AiChatChunk> deltas = agent.streamEvents(userMsg, runtimeContext)
                 .subscribeOn(Schedulers.boundedElastic())
                 .doOnCancel(() -> log.info("模拟面试 AI 已取消, sessionId={}", sessionId))
-                .<AiChatChunk>handle((event, sink) -> {
-                    if (event instanceof ThinkingBlockDeltaEvent thinkingEvent) {
-                        String delta = thinkingEvent.getDelta();
-                        if (!StringUtils.isNotBlank(delta)) {
-                            return;
-                        }
-                        hadThink.set(true);
-                        preview.append(delta);
-                        sink.next(AiChatChunk.think(sessionId, delta, acc.toString(), preview.toString(), createdAt));
-                        return;
-                    }
-                    if (event instanceof TextBlockDeltaEvent textEvent) {
-                        String delta = textEvent.getDelta();
-                        if (!StringUtils.isNotBlank(delta)) {
-                            return;
-                        }
-                        if (hadThink.get() && thinkClosed.compareAndSet(false, true)) {
-                            sink.next(AiChatChunk.thinkEnd(sessionId, acc.toString(), preview.toString(), createdAt));
-                        }
-                        acc.append(delta);
-                        sink.next(AiChatChunk.delta(sessionId, delta, acc.toString(), preview.toString(), createdAt));
-                        return;
-                    }
-                    if (event instanceof AgentResultEvent resultEvent && acc.isEmpty()) {
-                        String text = resultEvent.getResult() != null
-                                ? resultEvent.getResult().getTextContent()
-                                : null;
-                        if (StringUtils.isNotBlank(text)) {
-                            if (hadThink.get() && thinkClosed.compareAndSet(false, true)) {
-                                sink.next(AiChatChunk.thinkEnd(sessionId, "", preview.toString(), createdAt));
-                            }
-                            acc.append(text);
-                            sink.next(AiChatChunk.delta(sessionId, text, acc.toString(), preview.toString(), createdAt));
-                        }
-                    }
-                });
+                .concatMap(event -> Flux.fromIterable(
+                        AgentEventMapper.map(event, sessionId, createdAt, acc, preview, hadThink, thinkClosed)));
 
         return Flux.concat(
                         Flux.just(AiChatChunk.thinkStart(sessionId, createdAt)),
@@ -165,6 +135,35 @@ public class AiInterviewService {
                     String msg = e.getMessage() == null ? "AI 生成失败" : e.getMessage();
                     return Flux.just(AiChatChunk.error(sessionId, msg, markdown, preview.toString().trim(), createdAt));
                 });
+    }
+
+    /** 模拟面试只使用账号下「我的」全局简历，请求没带正文时从 co_resume 补齐 */
+    private void fillGlobalResume(AiInterviewRequest request) {
+        IResumeContextProvider provider = resumeContextProvider.getIfAvailable();
+        if (provider == null) {
+            return;
+        }
+        String userId = request.getUserId();
+        if (StringUtils.isBlank(userId) || "anonymous".equals(userId)) {
+            return;
+        }
+        String preview = request.getResumePreview();
+        boolean weak = StringUtils.isBlank(preview) || preview.contains("服务端将解析") || preview.length() < 40;
+        if (!weak) {
+            return;
+        }
+        IResumeContextProvider.ResumeContext ctx = provider.findCurrent(userId);
+        if (ctx == null) {
+            return;
+        }
+        request.setResumeId(ctx.id());
+        if (StringUtils.isBlank(request.getResumeFileName())) {
+            request.setResumeFileName(ctx.fileName());
+        }
+        String body = StringUtils.isNotBlank(ctx.textContent()) ? ctx.textContent() : ctx.textPreview();
+        if (StringUtils.isNotBlank(body)) {
+            request.setResumePreview(body);
+        }
     }
 
     private HarnessAgent buildInterviewHarness(String sysPrompt) {
@@ -264,10 +263,24 @@ public class AiInterviewService {
     }
 
     private static String buildUserPrompt(AiInterviewRequest request, String action) {
+        String resumeStatus;
+        if (StringUtils.isNotBlank(request.getResumePreview())
+                && !request.getResumePreview().contains("服务端将解析")) {
+            resumeStatus = "已解析正文";
+        } else if (StringUtils.isNotBlank(request.getResumeFileName())) {
+            resumeStatus = "仅有文件、正文未解析";
+        } else {
+            resumeStatus = "未上传";
+        }
+
         StringBuilder sb = new StringBuilder();
-        sb.append("【岗位】").append(StringUtils.defaultIfBlank(request.getRole(), "未指定"));
+        sb.append("【面试官身份】").append(StringUtils.defaultIfBlank(request.getInterviewerTitle(),
+                defaultInterviewer(request.getRole())));
+        sb.append("\n【岗位】").append(StringUtils.defaultIfBlank(request.getRole(), "未指定"));
         sb.append("\n【经验】").append(StringUtils.defaultIfBlank(request.getLevel(), "未指定"));
         sb.append("\n【难度】").append(StringUtils.defaultIfBlank(request.getDifficulty(), "中等"));
+        sb.append("\n【考察方向】").append(StringUtils.defaultIfBlank(request.getFocus(), "按岗位通用考点"));
+        sb.append("\n【简历状态】").append(resumeStatus);
         if (StringUtils.isNotBlank(request.getResumeFileName())) {
             sb.append("\n【简历文件】").append(request.getResumeFileName());
         }
@@ -278,11 +291,17 @@ public class AiInterviewService {
             }
             sb.append("\n【简历摘要】\n").append(preview);
         } else {
-            sb.append("\n【简历摘要】无（未上传或未解析）");
+            sb.append("\n【简历摘要】无");
         }
         sb.append("\n【本轮指令】").append(action);
         if ("start".equals(action)) {
-            sb.append("\n\n请开始本场模拟面试：先做简短开场，再请候选人自我介绍。不要一次抛多道题。");
+            sb.append("\n\n请以【面试官身份】开场：说明本场岗位与考察方向。");
+            if ("已解析正文".equals(resumeStatus)) {
+                sb.append("必须点出简历里的项目或技术栈，禁止说没看到简历。");
+            } else if ("仅有文件、正文未解析".equals(resumeStatus)) {
+                sb.append("已上传简历文件但正文未解析，不要说没简历，请对方结合简历项目做自我介绍。");
+            }
+            sb.append("然后请候选人做约 1 分钟自我介绍。不要一次抛多道题。");
         } else if ("finish".equals(action)) {
             sb.append("\n\n请结束本场模拟面试，口头收束，并在末尾输出报告块。");
             if (StringUtils.isNotBlank(request.getMessage())) {
@@ -293,6 +312,18 @@ public class AiInterviewService {
             sb.append("\n\n候选人：").append(StringUtils.defaultString(request.getMessage()));
         }
         return sb.toString();
+    }
+
+    /** 按岗位自动生成人设，新增岗位无需改这段代码。 */
+    static String defaultInterviewer(String role) {
+        String trimmed = StringUtils.trimToEmpty(role);
+        if (trimmed.isEmpty()) {
+            return "资深面试官";
+        }
+        if (trimmed.endsWith("面试官")) {
+            return trimmed;
+        }
+        return "资深" + trimmed + "面试官";
     }
 
     private static String trimTrailingSlash(String url) {
