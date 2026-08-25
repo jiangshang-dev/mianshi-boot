@@ -33,6 +33,7 @@ VALUES
 ('co_menu_progress', 'co_menu_study', '掌握进度', '/mianshi/progress', 'mianshi/progress/index', 1, NULL, NULL, 1, NULL, '1', 3.00, 0, NULL, 1, 0, 0, 0, NULL, 'admin', NOW(), NULL, NULL, 0, 0, '1', 0),
 ('co_menu_weak', 'co_menu_study', '薄弱知识点', '/mianshi/weakTopic', 'mianshi/weakTopic/index', 1, NULL, NULL, 1, NULL, '1', 4.00, 0, NULL, 1, 0, 0, 0, NULL, 'admin', NOW(), NULL, NULL, 0, 0, '1', 0),
 ('co_menu_session', 'co_menu_ops', '模拟面试', '/mianshi/interviewSession', 'mianshi/interviewSession/index', 1, NULL, NULL, 1, NULL, '1', 1.00, 0, NULL, 1, 0, 0, 0, NULL, 'admin', NOW(), NULL, NULL, 0, 0, '1', 0),
+('co_menu_ivopt', 'co_menu_ops', '面试选项', '/mianshi/interviewOption', 'mianshi/interviewOption/index', 1, NULL, NULL, 1, NULL, '1', 0.50, 0, NULL, 1, 0, 0, 0, '岗位/经验/难度动态配置', 'admin', NOW(), NULL, NULL, 0, 0, '1', 0),
 ('co_menu_report', 'co_menu_ops', '面试报告', '/mianshi/interviewReport', 'mianshi/interviewReport/index', 1, NULL, NULL, 1, NULL, '1', 2.00, 0, NULL, 1, 0, 0, 0, NULL, 'admin', NOW(), NULL, NULL, 0, 0, '1', 0),
 ('co_menu_ai', 'co_menu_ops', 'AI会话', '/mianshi/aiSession', 'mianshi/aiSession/index', 1, NULL, NULL, 1, NULL, '1', 3.00, 0, NULL, 1, 0, 0, 0, NULL, 'admin', NOW(), NULL, NULL, 0, 0, '1', 0);
 

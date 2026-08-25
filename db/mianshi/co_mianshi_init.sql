@@ -471,4 +471,23 @@ INSERT INTO `co_question` (`id`, `create_by`, `create_time`, `title`, `category_
  '从知识库构建、检索增强到生成回答完整讲一遍。',
  '["RAG","Embedding"]', 1);
 
+CREATE TABLE IF NOT EXISTS `co_interview_option` (
+  `id` varchar(36) NOT NULL,
+  `create_by` varchar(50) DEFAULT NULL,
+  `create_time` datetime DEFAULT NULL,
+  `update_by` varchar(50) DEFAULT NULL,
+  `update_time` datetime DEFAULT NULL,
+  `option_type` varchar(32) NOT NULL COMMENT 'role岗位/level经验/difficulty难度',
+  `name` varchar(64) NOT NULL COMMENT '展示名称',
+  `interviewer_title` varchar(64) DEFAULT NULL COMMENT '面试官人设，仅岗位使用',
+  `aliases` varchar(255) DEFAULT NULL COMMENT '简历匹配关键词，逗号分隔',
+  `focus_modules` varchar(512) DEFAULT NULL COMMENT '考察方向，逗号分隔',
+  `is_default` tinyint(1) DEFAULT 0 COMMENT '是否默认选中',
+  `order_num` int DEFAULT 0 COMMENT '排序，越小越靠前',
+  `status` int DEFAULT 1 COMMENT '1启用 0停用',
+  `remark` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_type_status_order` (`option_type`, `status`, `order_num`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='模拟面试选项';
+
 SET FOREIGN_KEY_CHECKS = 1;
