@@ -103,8 +103,9 @@ public class AiChatService {
                 .userId(userId)
                 .build();
 
-        return agent.streamEvents(userMsg, runtimeContext)
+        Flux<AiChatChunk> deltas = agent.streamEvents(userMsg, runtimeContext)
                 .subscribeOn(Schedulers.boundedElastic())
+                .doOnCancel(() -> log.info("题目 AI 已取消, sessionId={}", sessionId))
                 .<AiChatChunk>handle((event, sink) -> {
                     if (event instanceof ThinkingBlockDeltaEvent thinkingEvent) {
                         String delta = thinkingEvent.getDelta();
@@ -133,7 +134,12 @@ public class AiChatService {
                             sink.next(AiChatChunk.delta(sessionId, text, acc.toString(), preview.toString(), createdAt));
                         }
                     }
-                })
+                });
+
+        return Flux.concat(
+                        Flux.just(AiChatChunk.think(sessionId, "正在思考…", "", "正在思考…", createdAt)),
+                        deltas
+                )
                 .concatWith(Mono.fromSupplier(() -> {
                     String markdown = acc.toString().trim();
                     persistAssistantQuietly(sessionId, markdown);

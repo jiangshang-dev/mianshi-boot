@@ -1,13 +1,14 @@
 package org.jeecg.modules.ai.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jeecg.modules.ai.api.dto.AiChatChunk;
 import org.jeecg.modules.ai.api.dto.AiChatRequest;
 import org.jeecg.modules.ai.service.AiChatService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,7 +28,7 @@ public class AiChatController {
      * 题目 AI 问答（流式）。直接返回 Flux，禁止 SseEmitter、禁止等模型全部生成完再写响应。
      */
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<ServerSentEvent<AiChatChunk>> chat(@RequestBody AiChatRequest request, HttpServletResponse response) {
+    public Flux<AiChatChunk> chat(@RequestBody AiChatRequest request, HttpServletResponse response) {
         response.setStatus(HttpServletResponse.SC_OK);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType(MediaType.TEXT_EVENT_STREAM_VALUE);
@@ -36,7 +37,6 @@ public class AiChatController {
         response.setHeader(HttpHeaders.CONTENT_ENCODING, "identity");
         response.setHeader("X-Accel-Buffering", "no");
         response.setBufferSize(1);
-        return aiChatService.streamChat(request)
-                .map(chunk -> ServerSentEvent.<AiChatChunk>builder().data(chunk).build());
+        return aiChatService.streamChat(request);
     }
 }
