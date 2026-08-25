@@ -19,10 +19,6 @@
         <module>jeecg-system-cloud-start</module>
         <module>jeecg-demo-cloud-start</module>
         <module>jeecg-user-cloud-start</module>
-        <module>jeecg-docs-cloud-start</module>
-        <module>jeecg-bitable-cloud-start</module>
-        <module>jeecg-convert-cloud-start</module>
-        <module>jeecg-search-cloud-start</module>
         <module>jeecg-ai-cloud-start</module>
         
         <!-- 监控和测试例子 -->

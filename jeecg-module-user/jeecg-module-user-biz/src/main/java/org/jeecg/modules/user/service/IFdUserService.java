@@ -63,6 +63,11 @@ public interface IFdUserService extends IService<FdUser> {
     FdUser getUserByAccount(String account);
 
     /**
+     * 创建账号密码用户（已存在则直接返回）。密码走 PasswordUtil + salt，与登录校验一致。
+     */
+    FdUser createPasswordUser(String username, String password, String nickname);
+
+    /**
      * 根据 Token 获取当前登录用户信息
      */
     UserInfoVO getUserInfo(String authorization);

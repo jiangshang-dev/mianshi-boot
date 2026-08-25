@@ -1,9 +1,0 @@
-# 云文档 AI 提示词（正式环境请改到 Nacos TEXT 配置，此处仅本地回退）
-cloud-docs:
-  prompt:
-    use-sample-fallback: true
-    # 也可直接内联；推荐 Nacos DataId=cloud-docs-prompt-*.txt 后由运维注入
-    polish: ""
-    write: ""
-    chat: ""
-    bitable: ""

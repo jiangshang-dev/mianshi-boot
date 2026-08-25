@@ -211,6 +211,11 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/support/**", "anon");
         // Fondia AI 助手：App 用 Authorization Bearer，自检用户态，不走 Jeecg X-Access-Token
         filterChainDefinitionMap.put("/agent/ai/**", "anon");
+        // 云文档 C 端：App 用 Authorization Bearer，由业务自行校验 fd_user，不走 Jeecg X-Access-Token
+        filterChainDefinitionMap.put("/docs/**", "anon");
+        filterChainDefinitionMap.put("/bitable/**", "anon");
+        filterChainDefinitionMap.put("/convert/**", "anon");
+        filterChainDefinitionMap.put("/agent/docs/**", "anon");
         filterChainDefinitionMap.put("/payment/**", "anon");
 
         //错误路径排除
@@ -266,6 +271,7 @@ public class ShiroConfig {
         registration.addUrlPatterns("/drag/onlDragDatasetHead/generateSqlSse");
         // Fondia 客服 AI 流式（SSE 异步派发，需扩展 Shiro Filter 的 async 支持）
         registration.addUrlPatterns("/agent/ai/**");
+        registration.addUrlPatterns("/agent/docs/**");
         //支持异步
         registration.setAsyncSupported(true);
         registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC);

@@ -310,6 +310,36 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public FdUser createPasswordUser(String username, String password, String nickname) {
+        if (oConvertUtils.isEmpty(username) || oConvertUtils.isEmpty(password)) {
+            throw new JeecgBootException("用户名和密码不能为空");
+        }
+        FdUser existing = getUserByAccount(username);
+        if (existing != null) {
+            log.info("C端用户已存在 username={}, id={}", username, existing.getId());
+            return existing;
+        }
+        long now = System.currentTimeMillis();
+        FdUser user = new FdUser();
+        user.setUsername(username);
+        user.setNickname(oConvertUtils.isEmpty(nickname) ? username : nickname);
+        user.setStatus(1);
+        user.setMemberStatus(0);
+        user.setNotifyEnabled(1);
+        user.setActivityEnabled(1);
+        user.setGrowthValue(0);
+        user.setPoints(0);
+        user.setCheckInDays(0);
+        user.setCreateTime(now);
+        user.setUpdateTime(now);
+        setPlainPassword(user, password);
+        this.save(user);
+        log.info("已创建C端用户 username={}, id={}", username, user.getId());
+        return user;
+    }
+
+    @Override
     public UserInfoVO getUserInfo(String authorization) {
         String token = extractBearerToken(authorization);
         if (oConvertUtils.isEmpty(token)) {

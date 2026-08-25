@@ -82,10 +82,6 @@
     <module>jeecg-boot-module</module>
     <module>jeecg-module-user</module>
     <module>jeecg-module-ai</module>
-    <module>jeecg-module-docs</module>
-    <module>jeecg-module-bitable</module>
-    <module>jeecg-module-convert</module>
-    <module>jeecg-module-search</module>
   </modules>
   <repositories>
     <repository>
