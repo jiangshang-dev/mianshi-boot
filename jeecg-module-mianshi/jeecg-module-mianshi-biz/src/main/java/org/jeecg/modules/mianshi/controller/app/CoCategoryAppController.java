@@ -1,0 +1,24 @@
+package org.jeecg.modules.mianshi.controller.app;
+
+import lombok.RequiredArgsConstructor;
+import org.jeecg.common.api.vo.Result;
+import org.jeecg.modules.mianshi.service.CoCategoryService;
+import org.jeecg.modules.mianshi.vo.CategoryVo;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/categories")
+@RequiredArgsConstructor
+public class CoCategoryAppController {
+
+    private final CoCategoryService categoryService;
+
+    @GetMapping
+    public Result<List<CategoryVo>> list() {
+        return Result.OK(categoryService.listAppCategories());
+    }
+}

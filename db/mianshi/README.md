@@ -7,7 +7,7 @@
 千问API：
 base-url: ${LLM_BASE_URL:https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1}
 model-name: ${LLM_MODEL_NAME:qwen3.8-max}
-api-key: ${LLM_API_KEY:sk-sp-H.XMLRH.Y6F9.MEUCIEAtQ0KSpVo5OwewjAnhy2YIESrnbBxmDXpZ9sxlN5MHAiEAzVX9zCHyiRgSn8KbOL7zlwrolV6MdsYmcEbazO3FS1U}
+api-key: ${LLM_API_KEY:}
 
 AI功能用agentscope java2:
 https://java.agentscope.io/v2/zh/intro.html
@@ -16,46 +16,41 @@ https://java.agentscope.io/v2/zh/intro.html
 
 ## 一、模块划分
 
-建议在 `jeecg-boot-module` 下新增业务模块：
+按 `jeecg-module-user` / `jeecg-module-ai` 同级拆分（不要放到 `jeecg-boot-module`）：
 
 ```
-jeecg-boot-module/
-└── jeecg-module-mianshi/
-    ├── pom.xml
-    ├── jeecg-module-mianshi-api/          # DTO / Feign（预留微服务）
-    └── jeecg-module-mianshi-biz/          # 业务实现
-        └── src/main/java/org/jeecg/modules/mianshi/
-            ├── controller/
-            │   ├── app/                     # App 端 REST（/api/**）
-            │   │   ├── CoQuestionAppController.java
-            │   │   ├── CoAiChatAppController.java
-            │   │   ├── CoResumeAppController.java
-            │   │   ├── CoAuthAppController.java
-            │   │   ├── CoUserStudyAppController.java
-            │   │   ├── CoUserFavoriteAppController.java
-            │   │   └── CoInterviewAppController.java
-            │   └── admin/                 # 管理后台 CRUD
-            │       ├── CoCategoryController.java
-            │       ├── CoQuestionController.java
-            │       ├── CoInterviewSessionController.java
-            │       └── CoResumeController.java
-            ├── entity/
-            ├── mapper/
-            ├── service/
-            │   ├── impl/
-            │   └── ai/                    # 对接 airag / AgentScope
-            └── vo/dto/
+jeecg-module-ai/                         # AI 能力（AgentScope Java 2）
+├── jeecg-module-ai-api/                 # Feign / DTO / SPI
+└── jeecg-module-ai-biz/
+    ├── config/AgentScopeProperties.java
+    ├── config/AgentScopeConfiguration.java   # OpenAIChatModel + HarnessAgent
+    ├── controller/AiChatController.java      # POST /api/ai/chat  Flux SSE
+    └── resources/application-agentscope.yml
+
+jeecg-module-mianshi/                    # 题库 / 学习业务
+├── jeecg-module-mianshi-api/
+└── jeecg-module-mianshi-biz/
+    └── controller/app/
+        ├── CoQuestionAppController.java
+        └── CoCategoryAppController.java
 ```
 
-**接入单体**：在 `jeecg-module-system/jeecg-system-biz/pom.xml` 增加依赖：
+**接入单体**：在 `jeecg-system-biz/pom.xml`：
 
 ```xml
 <dependency>
-  <groupId>org.jeecgframework.boot3</groupId>
+  <groupId>org.jeecg</groupId>
+  <artifactId>jeecg-module-ai-biz</artifactId>
+  <version>${jeecgboot.version}</version>
+</dependency>
+<dependency>
+  <groupId>org.jeecg</groupId>
   <artifactId>jeecg-module-mianshi-biz</artifactId>
   <version>${jeecgboot.version}</version>
 </dependency>
 ```
+
+LLM 配置见 `application-agentscope.yml`，密钥用环境变量 `LLM_API_KEY`，不要写进仓库。
 
 ---
 
@@ -86,12 +81,12 @@ jeecg-boot-module/
 | GET | `/api/questions?categoryId=` | CoQuestionAppController | 分类题目列表 |
 | GET | `/api/questions/{id}` | CoQuestionAppController | 题目详情 |
 | GET | `/api/questions/search?q=` | CoQuestionAppController | 关键词搜索 |
-| POST | `/api/ai/chat` | CoAiChatAppController | 题目 AI 问答 |
+| POST | `/api/ai/chat` | AiChatController | 题目 AI 问答（SSE Flux 流式） |
 
 统一响应：
 
 ```json
-{ "code": 200, "message": "success", "data": {} }
+{ "success": true, "code": 200, "message": "", "result": {} }
 ```
 
 ### P1 — 用户 / 简历 / 学习

@@ -1,0 +1,39 @@
+package org.jeecg.modules.ai.config;
+
+import lombok.Data;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * 对齐 ruankao-back：LLM + Prompt 路径 + Redis 会话前缀。
+ */
+@Data
+@ConfigurationProperties(prefix = "agentscope.demo")
+public class AgentScopeProperties {
+
+    private Llm llm = new Llm();
+    private String agentName = "mianshi-question-assistant";
+    /** 系统提示词，必须用 classpath:，打进 JAR 后换机器仍可用 */
+    private String sysPrompt = "classpath:prompts/mianshi-question-assistant.txt";
+    private int timeoutSeconds = 180;
+    private Redis redis = new Redis();
+
+    @Data
+    public static class Llm {
+        private String baseUrl = "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1";
+        private String modelName = "qwen3.8-max";
+        private String apiKey = "";
+        private boolean stream = true;
+        private double temperature = 0.7;
+        private int maxTokens = 2048;
+    }
+
+    @Data
+    public static class Redis {
+        private String keyPrefix = "jeecg-ai:session:";
+    }
+
+    public boolean isApiKeyConfigured() {
+        String key = llm.getApiKey();
+        return key != null && !key.isBlank() && !"EMPTY".equalsIgnoreCase(key);
+    }
+}

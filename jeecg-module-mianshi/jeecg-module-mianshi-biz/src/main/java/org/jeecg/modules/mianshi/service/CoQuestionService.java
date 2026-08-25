@@ -1,0 +1,89 @@
+package org.jeecg.modules.mianshi.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import org.apache.commons.lang3.StringUtils;
+import org.jeecg.modules.mianshi.entity.CoQuestion;
+import org.jeecg.modules.mianshi.mapper.CoQuestionMapper;
+import org.jeecg.modules.mianshi.util.MianshiJsonUtil;
+import org.jeecg.modules.mianshi.vo.QuestionAppVo;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class CoQuestionService extends ServiceImpl<CoQuestionMapper, CoQuestion> {
+
+    public List<QuestionAppVo> listHot(int limit) {
+        int size = limit <= 0 ? 8 : Math.min(limit, 50);
+        List<CoQuestion> list = list(new LambdaQueryWrapper<CoQuestion>()
+                .eq(CoQuestion::getStatus, 1)
+                .eq(CoQuestion::getHot, 1)
+                .orderByDesc(CoQuestion::getViewCount)
+                .last("LIMIT " + size));
+        return list.stream().map(this::toVo).collect(Collectors.toList());
+    }
+
+    public List<QuestionAppVo> listByCategory(String categoryId) {
+        LambdaQueryWrapper<CoQuestion> qw = new LambdaQueryWrapper<CoQuestion>()
+                .eq(CoQuestion::getStatus, 1)
+                .and(w -> w.eq(CoQuestion::getCategoryId, categoryId)
+                        .or()
+                        .likeRight(CoQuestion::getCategoryId, categoryId + "."))
+                .orderByDesc(CoQuestion::getHot)
+                .orderByDesc(CoQuestion::getViewCount);
+        return list(qw).stream().map(this::toVo).collect(Collectors.toList());
+    }
+
+    public QuestionAppVo getDetail(String id) {
+        CoQuestion q = getByIdOrNull(id);
+        if (q == null) {
+            return null;
+        }
+        q.setViewCount((q.getViewCount() == null ? 0 : q.getViewCount()) + 1);
+        updateById(q);
+        return toVo(q);
+    }
+
+    public List<QuestionAppVo> search(String keyword) {
+        if (StringUtils.isBlank(keyword)) {
+            return List.of();
+        }
+        String q = keyword.trim();
+        List<CoQuestion> list = list(new LambdaQueryWrapper<CoQuestion>()
+                .eq(CoQuestion::getStatus, 1)
+                .and(w -> w.like(CoQuestion::getTitle, q)
+                        .or()
+                        .like(CoQuestion::getContent, q)
+                        .or()
+                        .like(CoQuestion::getTags, q))
+                .orderByDesc(CoQuestion::getHot)
+                .last("LIMIT 50"));
+        return list.stream().map(this::toVo).collect(Collectors.toList());
+    }
+
+    public CoQuestion getByIdOrNull(String id) {
+        if (StringUtils.isBlank(id)) {
+            return null;
+        }
+        return getOne(new LambdaQueryWrapper<CoQuestion>()
+                .eq(CoQuestion::getId, id)
+                .eq(CoQuestion::getStatus, 1), false);
+    }
+
+    private QuestionAppVo toVo(CoQuestion q) {
+        QuestionAppVo vo = new QuestionAppVo();
+        vo.setId(q.getId());
+        vo.setTitle(q.getTitle());
+        vo.setCategoryId(q.getCategoryId());
+        vo.setCategoryName(q.getCategoryName());
+        vo.setTags(MianshiJsonUtil.parseStringList(q.getTags()));
+        vo.setDifficulty(StringUtils.defaultIfBlank(q.getDifficulty(), "中级"));
+        vo.setHot(q.getHot() != null && q.getHot() == 1);
+        vo.setAnswer(q.getContent());
+        vo.setInterviewAnswer(q.getInterviewAnswer());
+        vo.setKnowledgePoints(MianshiJsonUtil.parseStringList(q.getKnowledgePoints()));
+        return vo;
+    }
+}

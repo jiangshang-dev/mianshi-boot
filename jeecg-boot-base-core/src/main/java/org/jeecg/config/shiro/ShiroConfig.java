@@ -186,37 +186,10 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/test/seata/**", "anon");
 
         // app接口排除
-        filterChainDefinitionMap.put("/user/auth/**", "anon");
-        filterChainDefinitionMap.put("/user/public/**", "anon");
-        filterChainDefinitionMap.put("/user/profile/**", "anon");
-        filterChainDefinitionMap.put("/user/upload/**", "anon");
-        filterChainDefinitionMap.put("/user/common/static/**", "anon");
-        filterChainDefinitionMap.put("/cuisine/category/**", "anon");
-        filterChainDefinitionMap.put("/cuisine/recipe/**", "anon");
-        filterChainDefinitionMap.put("/cuisine/tag/**", "anon");
-        filterChainDefinitionMap.put("/interaction/browse/**", "anon");
-        filterChainDefinitionMap.put("/interaction/collect/**", "anon");
-        filterChainDefinitionMap.put("/interaction/comment/**", "anon");
-        filterChainDefinitionMap.put("/interaction/like/**", "anon");
-        filterChainDefinitionMap.put("/cuisine/banner/**", "anon");
-        filterChainDefinitionMap.put("/user/feedback/**", "anon");
-        filterChainDefinitionMap.put("/user/account/**", "anon");
-        filterChainDefinitionMap.put("/support/session/transfer/**", "anon");
-        filterChainDefinitionMap.put("/support/session/**", "anon");
-        filterChainDefinitionMap.put("/search/**", "anon");
-        filterChainDefinitionMap.put("/member/mall/**", "anon");
-        filterChainDefinitionMap.put("/member/checkin/**", "anon");
-        filterChainDefinitionMap.put("/member/**", "anon");
-        filterChainDefinitionMap.put("/member/points/**", "anon");
-        filterChainDefinitionMap.put("/support/**", "anon");
+        filterChainDefinitionMap.put("/api/categories/**", "anon");
+        filterChainDefinitionMap.put("/api/questions/**", "anon");
         // Fondia AI 助手：App 用 Authorization Bearer，自检用户态，不走 Jeecg X-Access-Token
-        filterChainDefinitionMap.put("/agent/ai/**", "anon");
-        // 云文档 C 端：App 用 Authorization Bearer，由业务自行校验 fd_user，不走 Jeecg X-Access-Token
-        filterChainDefinitionMap.put("/docs/**", "anon");
-        filterChainDefinitionMap.put("/bitable/**", "anon");
-        filterChainDefinitionMap.put("/convert/**", "anon");
-        filterChainDefinitionMap.put("/agent/docs/**", "anon");
-        filterChainDefinitionMap.put("/payment/**", "anon");
+        filterChainDefinitionMap.put("/api/ai/**", "anon");
 
         //错误路径排除
         filterChainDefinitionMap.put("/error", "anon");

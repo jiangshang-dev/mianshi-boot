@@ -1,0 +1,263 @@
+package org.jeecg.modules.ai.service;
+
+import io.agentscope.core.agent.RuntimeContext;
+import io.agentscope.core.event.AgentResultEvent;
+import io.agentscope.core.event.TextBlockDeltaEvent;
+import io.agentscope.core.event.ThinkingBlockDeltaEvent;
+import io.agentscope.core.message.Msg;
+import io.agentscope.core.message.MsgRole;
+import io.agentscope.core.model.GenerateOptions;
+import io.agentscope.core.model.OpenAIChatModel;
+import io.agentscope.core.state.AgentStateStore;
+import io.agentscope.core.tool.Toolkit;
+import io.agentscope.harness.agent.HarnessAgent;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.jeecg.modules.ai.api.IQuestionContextProvider;
+import org.jeecg.modules.ai.api.dto.AiChatChunk;
+import org.jeecg.modules.ai.api.dto.AiChatRequest;
+import org.jeecg.modules.ai.config.AgentScopeProperties;
+import org.jeecg.modules.ai.config.PromptLoader;
+import org.jeecg.modules.ai.entity.CoAiChatMessage;
+import org.jeecg.modules.ai.entity.CoAiChatSession;
+import org.jeecg.modules.ai.mapper.CoAiChatMessageMapper;
+import org.jeecg.modules.ai.mapper.CoAiChatSessionMapper;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Date;
+
+/**
+ * 题目 AI 对话：对齐 ruankao-back KnowledgeAiService。
+ * 每次请求新建 HarnessAgent，会话由 Redis AgentStateStore 按 (userId, sessionId) 恢复。
+ */
+@Slf4j
+@Service
+public class AiChatService {
+
+    private final AgentScopeProperties properties;
+    private final PromptLoader promptLoader;
+    private final AgentStateStore agentStateStore;
+    private final CoAiChatSessionMapper sessionMapper;
+    private final CoAiChatMessageMapper messageMapper;
+    private final ObjectProvider<IQuestionContextProvider> questionContextProvider;
+    private final Path harnessWorkspace;
+
+    public AiChatService(
+            AgentScopeProperties properties,
+            PromptLoader promptLoader,
+            AgentStateStore agentStateStore,
+            CoAiChatSessionMapper sessionMapper,
+            CoAiChatMessageMapper messageMapper,
+            ObjectProvider<IQuestionContextProvider> questionContextProvider) {
+        this.properties = properties;
+        this.promptLoader = promptLoader;
+        this.agentStateStore = agentStateStore;
+        this.sessionMapper = sessionMapper;
+        this.messageMapper = messageMapper;
+        this.questionContextProvider = questionContextProvider;
+        this.harnessWorkspace = Path.of(System.getProperty("java.io.tmpdir"), "mianshi-harness");
+        try {
+            Files.createDirectories(this.harnessWorkspace);
+        } catch (IOException e) {
+            throw new IllegalStateException("无法创建 HarnessAgent 工作目录: " + this.harnessWorkspace, e);
+        }
+    }
+
+    public Flux<AiChatChunk> streamChat(AiChatRequest request) {
+        if (request == null || !StringUtils.isNotBlank(request.getMessage())) {
+            return Flux.just(AiChatChunk.error(null, "message 不能为空", "", "", System.currentTimeMillis()));
+        }
+        if (!properties.isApiKeyConfigured()) {
+            return Flux.just(AiChatChunk.error(null, "AI 服务未配置，请设置环境变量 LLM_API_KEY", "", "", System.currentTimeMillis()));
+        }
+
+        IQuestionContextProvider.QuestionContext question = resolveQuestion(request.getQuestionId());
+        String title = StringUtils.defaultIfBlank(request.getTitle(),
+                question != null ? question.title() : "面试题");
+        CoAiChatSession session = resolveSession(request, title);
+        saveMessage(session.getId(), "user", request.getMessage());
+
+        String sys = promptLoader.load(properties.getSysPrompt());
+        Msg userMsg = Msg.builder()
+                .role(MsgRole.USER)
+                .textContent(buildUserPrompt(question, title, request.getMessage()))
+                .build();
+
+        String userId = StringUtils.defaultIfBlank(request.getUserId(), "anonymous");
+        String sessionId = session.getId();
+        long createdAt = System.currentTimeMillis();
+        StringBuilder acc = new StringBuilder();
+        StringBuilder preview = new StringBuilder();
+
+        HarnessAgent agent = buildChatHarness(sys);
+        RuntimeContext runtimeContext = RuntimeContext.builder()
+                .sessionId(sessionId)
+                .userId(userId)
+                .build();
+
+        return agent.streamEvents(userMsg, runtimeContext)
+                .subscribeOn(Schedulers.boundedElastic())
+                .<AiChatChunk>handle((event, sink) -> {
+                    if (event instanceof ThinkingBlockDeltaEvent thinkingEvent) {
+                        String delta = thinkingEvent.getDelta();
+                        if (!StringUtils.isNotBlank(delta)) {
+                            return;
+                        }
+                        preview.append(delta);
+                        sink.next(AiChatChunk.think(sessionId, delta, acc.toString(), preview.toString(), createdAt));
+                        return;
+                    }
+                    if (event instanceof TextBlockDeltaEvent textEvent) {
+                        String delta = textEvent.getDelta();
+                        if (!StringUtils.isNotBlank(delta)) {
+                            return;
+                        }
+                        acc.append(delta);
+                        sink.next(AiChatChunk.delta(sessionId, delta, acc.toString(), preview.toString(), createdAt));
+                        return;
+                    }
+                    if (event instanceof AgentResultEvent resultEvent && acc.isEmpty()) {
+                        String text = resultEvent.getResult() != null
+                                ? resultEvent.getResult().getTextContent()
+                                : null;
+                        if (StringUtils.isNotBlank(text)) {
+                            acc.append(text);
+                            sink.next(AiChatChunk.delta(sessionId, text, acc.toString(), preview.toString(), createdAt));
+                        }
+                    }
+                })
+                .concatWith(Mono.fromSupplier(() -> {
+                    String markdown = acc.toString().trim();
+                    saveMessage(sessionId, "assistant", markdown);
+                    return AiChatChunk.done(sessionId, markdown, preview.toString().trim(), createdAt);
+                }))
+                .timeout(Duration.ofSeconds(Math.max(30, properties.getTimeoutSeconds())))
+                .onErrorResume(e -> {
+                    log.error("题目 AI 流式失败, sessionId={}", sessionId, e);
+                    String markdown = acc.toString().trim();
+                    String msg = e.getMessage() == null ? "AI 生成失败" : e.getMessage();
+                    return Flux.just(AiChatChunk.error(sessionId, msg, markdown, preview.toString().trim(), createdAt));
+                });
+    }
+
+    /**
+     * 问答场景关掉沙箱/技能/压缩等重能力，只保留 Harness 流式 + Redis 会话。
+     * 与 ruankao-back KnowledgeAiService.buildTutorHarness 一致。
+     */
+    private HarnessAgent buildChatHarness(String sysPrompt) {
+        AgentScopeProperties.Llm llm = properties.getLlm();
+        OpenAIChatModel model = OpenAIChatModel.builder()
+                .apiKey(llm.getApiKey())
+                .baseUrl(trimTrailingSlash(llm.getBaseUrl()))
+                .modelName(llm.getModelName())
+                .stream(true)
+                .generateOptions(GenerateOptions.builder()
+                        .temperature(llm.getTemperature())
+                        .maxTokens(llm.getMaxTokens())
+                        .build())
+                .build();
+
+        return HarnessAgent.builder()
+                .name(properties.getAgentName())
+                .sysPrompt(sysPrompt)
+                .model(model)
+                .workspace(harnessWorkspace)
+                .stateStore(agentStateStore)
+                .maxIters(1)
+                .generateOptions(GenerateOptions.builder().build())
+                .toolkit(new Toolkit())
+                .disableFilesystemTools()
+                .disableShellTool()
+                .disableWorkspaceContext()
+                .disableMemoryTools()
+                .disableMemoryHooks()
+                .disableSubagents()
+                .disableDynamicSubagents()
+                .disableToolsConfig()
+                .disableDynamicSkills()
+                .disableDefaultWorkspaceSkills()
+                .disableCompaction()
+                .disableToolResultEviction()
+                .disableAtPathExpansion()
+                .skillsEnabled(false)
+                .build();
+    }
+
+    private IQuestionContextProvider.QuestionContext resolveQuestion(String questionId) {
+        if (StringUtils.isBlank(questionId)) {
+            return null;
+        }
+        IQuestionContextProvider provider = questionContextProvider.getIfAvailable();
+        if (provider == null) {
+            return null;
+        }
+        try {
+            return provider.find(questionId);
+        } catch (Exception e) {
+            log.warn("加载题目上下文失败, questionId={}", questionId, e);
+            return null;
+        }
+    }
+
+    private CoAiChatSession resolveSession(AiChatRequest request, String title) {
+        if (StringUtils.isNotBlank(request.getSessionId())) {
+            CoAiChatSession existing = sessionMapper.selectById(request.getSessionId());
+            if (existing != null) {
+                existing.setUpdateTime(new Date());
+                sessionMapper.updateById(existing);
+                return existing;
+            }
+        }
+        CoAiChatSession session = new CoAiChatSession();
+        session.setUserId(request.getUserId());
+        session.setQuestionId(StringUtils.defaultIfBlank(request.getQuestionId(), "unknown"));
+        session.setQuestionTitle(title);
+        session.setCreateTime(new Date());
+        session.setUpdateTime(new Date());
+        sessionMapper.insert(session);
+        return session;
+    }
+
+    private void saveMessage(String sessionId, String role, String content) {
+        CoAiChatMessage msg = new CoAiChatMessage();
+        msg.setSessionId(sessionId);
+        msg.setRole(role);
+        msg.setContent(StringUtils.defaultString(content));
+        msg.setCreateTime(new Date());
+        msg.setUpdateTime(new Date());
+        messageMapper.insert(msg);
+    }
+
+    private String buildUserPrompt(IQuestionContextProvider.QuestionContext question, String title, String userMessage) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("【当前题目】").append(title);
+        if (question != null) {
+            if (StringUtils.isNotBlank(question.categoryName())) {
+                sb.append("\n【分类】").append(question.categoryName());
+            }
+            if (StringUtils.isNotBlank(question.content())) {
+                sb.append("\n【参考答案】").append(question.content());
+            }
+            if (StringUtils.isNotBlank(question.interviewAnswer())) {
+                sb.append("\n【面试推荐回答】").append(question.interviewAnswer());
+            }
+        }
+        sb.append("\n\n用户提问：").append(userMessage);
+        return sb.toString();
+    }
+
+    private static String trimTrailingSlash(String url) {
+        if (url == null || url.isBlank()) {
+            return url;
+        }
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+}

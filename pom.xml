@@ -82,6 +82,7 @@
     <module>jeecg-boot-module</module>
     <module>jeecg-module-user</module>
     <module>jeecg-module-ai</module>
+    <module>jeecg-module-mianshi</module>
   </modules>
   <repositories>
     <repository>

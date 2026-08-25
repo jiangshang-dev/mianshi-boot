@@ -62,6 +62,17 @@
 			<artifactId>jeecg-module-media</artifactId>
 			<version>3.9.2</version>
 		</dependency>
+
+		<dependency>
+			<groupId>org.jeecg</groupId>
+			<artifactId>jeecg-module-ai-biz</artifactId>
+			<version>${jeecgboot.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.jeecg</groupId>
+			<artifactId>jeecg-module-mianshi-biz</artifactId>
+			<version>${jeecgboot.version}</version>
+		</dependency>
 	</dependencies>
 	
 </project>

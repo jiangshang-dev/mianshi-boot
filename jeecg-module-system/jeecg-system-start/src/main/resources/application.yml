@@ -2,6 +2,8 @@ spring:
   application:
     name: jeecg-system
   config:
-    import: optional:classpath:config/application-liteflow.yml
+    import:
+      - optional:classpath:config/application-liteflow.yml
+      - optional:classpath:application-agentscope.yml
   profiles:
     active: '@profile.name@'
