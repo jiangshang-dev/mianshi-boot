@@ -1,12 +1,12 @@
 package org.jeecg.modules.ai.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.jeecg.modules.ai.api.dto.AiChatChunk;
 import org.jeecg.modules.ai.api.dto.AiChatRequest;
+import org.jeecg.modules.ai.api.dto.AiInterviewRequest;
 import org.jeecg.modules.ai.service.AiChatService;
+import org.jeecg.modules.ai.service.AiInterviewService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,12 +23,21 @@ import java.nio.charset.StandardCharsets;
 public class AiChatController {
 
     private final AiChatService aiChatService;
+    private final AiInterviewService aiInterviewService;
 
-    /**
-     * 题目AI问答
-     */
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<AiChatChunk> chat(@RequestBody AiChatRequest request, HttpServletResponse response) {
+        prepareSse(response);
+        return aiChatService.streamChat(request);
+    }
+
+    @PostMapping(value = "/interview", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<AiChatChunk> interview(@RequestBody AiInterviewRequest request, HttpServletResponse response) {
+        prepareSse(response);
+        return aiInterviewService.streamInterview(request);
+    }
+
+    private static void prepareSse(HttpServletResponse response) {
         response.setStatus(HttpServletResponse.SC_OK);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType(MediaType.TEXT_EVENT_STREAM_VALUE);
@@ -37,6 +46,5 @@ public class AiChatController {
         response.setHeader(HttpHeaders.CONTENT_ENCODING, "identity");
         response.setHeader("X-Accel-Buffering", "no");
         response.setBufferSize(1);
-        return aiChatService.streamChat(request);
     }
 }

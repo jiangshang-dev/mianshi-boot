@@ -14,6 +14,9 @@ public class AgentScopeProperties {
     private String agentName = "mianshi-question-assistant";
     /** 系统提示词，必须用 classpath:，打进 JAR 后换机器仍可用 */
     private String sysPrompt = "classpath:prompts/mianshi-question-assistant.txt";
+    /** 模拟面试官，与题目讲解提示词隔离 */
+    private String interviewAgentName = "mianshi-interview-interviewer";
+    private String interviewSysPrompt = "classpath:prompts/mianshi-interview-interviewer.txt";
     private int timeoutSeconds = 180;
     private Redis redis = new Redis();
 
