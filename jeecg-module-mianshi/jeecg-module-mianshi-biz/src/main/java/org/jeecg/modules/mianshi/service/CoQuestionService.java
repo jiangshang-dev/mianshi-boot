@@ -7,6 +7,7 @@ import org.jeecg.modules.mianshi.entity.CoQuestion;
 import org.jeecg.modules.mianshi.mapper.CoQuestionMapper;
 import org.jeecg.modules.mianshi.util.MianshiJsonUtil;
 import org.jeecg.modules.mianshi.vo.QuestionAppVo;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -14,6 +15,9 @@ import java.util.stream.Collectors;
 
 @Service
 public class CoQuestionService extends ServiceImpl<CoQuestionMapper, CoQuestion> {
+
+    @Autowired
+    private CoCategoryService categoryService;
 
     public List<QuestionAppVo> listHot(int limit) {
         int size = limit <= 0 ? 8 : Math.min(limit, 50);
@@ -26,11 +30,10 @@ public class CoQuestionService extends ServiceImpl<CoQuestionMapper, CoQuestion>
     }
 
     public List<QuestionAppVo> listByCategory(String categoryId) {
+        List<String> ids = categoryService.listSelfAndChildIds(categoryId);
         LambdaQueryWrapper<CoQuestion> qw = new LambdaQueryWrapper<CoQuestion>()
                 .eq(CoQuestion::getStatus, 1)
-                .and(w -> w.eq(CoQuestion::getCategoryId, categoryId)
-                        .or()
-                        .likeRight(CoQuestion::getCategoryId, categoryId + "."))
+                .in(CoQuestion::getCategoryId, ids)
                 .orderByDesc(CoQuestion::getHot)
                 .orderByDesc(CoQuestion::getViewCount);
         return list(qw).stream().map(this::toVo).collect(Collectors.toList());

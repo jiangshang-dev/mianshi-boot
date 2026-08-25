@@ -280,12 +280,15 @@ public class JeecgBootExceptionHandler {
         }
 
        
-		//获取登录用户信息
-		LoginUser sysUser = (LoginUser) SecurityUtils.getSubject().getPrincipal();
-		if(sysUser!=null){
-			log.setUserid(sysUser.getUsername());
-			log.setUsername(sysUser.getRealname());
-
+		try {
+			if (org.apache.shiro.util.ThreadContext.getSecurityManager() != null) {
+				LoginUser sysUser = (LoginUser) SecurityUtils.getSubject().getPrincipal();
+				if (sysUser != null) {
+					log.setUserid(sysUser.getUsername());
+					log.setUsername(sysUser.getRealname());
+				}
+			}
+		} catch (Exception ignored) {
 		}
 
         baseCommonService.addLog(log);

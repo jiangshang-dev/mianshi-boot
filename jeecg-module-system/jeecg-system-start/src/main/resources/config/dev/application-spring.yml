@@ -61,6 +61,8 @@ spring:
     template_update_delay: 0
   mvc:
     static-path-pattern: /**
+    async:
+      request-timeout: 180000
     pathmatch:
       matching-strategy: ant_path_matcher
   resource:

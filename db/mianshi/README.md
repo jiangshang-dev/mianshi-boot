@@ -122,7 +122,7 @@ LLM 配置见 `application-agentscope.yml`，密钥用环境变量 `LLM_API_KEY`
 
 | 能力 | 方案 |
 |------|------|
-| 管理后台 CRUD | Jeecg 代码生成器 + `co_*` 表 |
+| 管理后台 CRUD | `jeecg-module-mianshi` Admin Controller + `jeecgboot-vue3/src/views/mianshi` |
 | 文件存储 | Jeecg `CommonController` / OSS / MinIO，简历 `file_url` 存路径 |
 | AI 问答 / 面试 | 复用 `jeecg-boot-module-airag`，`co_interview_session.airag_app_id` 关联 |
 | 鉴权 | App 端独立 JWT（`co_app_user`），与 `sys_user` 分离 |
@@ -135,7 +135,9 @@ LLM 配置见 `application-agentscope.yml`，密钥用环境变量 `LLM_API_KEY`
 | 文件 | 说明 |
 |------|------|
 | `db/mianshi/co_mianshi_init.sql` | 全量建表 + 种子数据（可手动执行） |
-| `jeecg-system-start/.../flyway/sql/mysql/V3.9.2_1__mianshi_init_db.sql` | Flyway 增量（推荐） |
+| `db/mianshi/co_mianshi_admin_menu.sql` | 管理后台菜单 + 授权 admin |
+| `jeecg-system-start/.../flyway/sql/mysql/V3.9.2_1__mianshi_init_db.sql` | Flyway 建表 |
+| `jeecg-system-start/.../flyway/sql/mysql/V3.9.2_2__mianshi_admin_menu.sql` | Flyway 菜单 |
 
 表前缀：`co_`（Code Offer）
 

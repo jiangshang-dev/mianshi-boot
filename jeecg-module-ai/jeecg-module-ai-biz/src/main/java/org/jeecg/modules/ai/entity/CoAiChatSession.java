@@ -4,7 +4,9 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import org.jeecgframework.poi.excel.annotation.Excel;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.io.Serializable;
@@ -12,6 +14,7 @@ import java.util.Date;
 
 @Data
 @TableName("co_ai_chat_session")
+@Schema(description = "AI助手会话")
 public class CoAiChatSession implements Serializable {
 
     @TableId(type = IdType.ASSIGN_ID)
@@ -24,8 +27,11 @@ public class CoAiChatSession implements Serializable {
     @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date updateTime;
+    @Excel(name = "用户ID", width = 20)
     private String userId;
+    @Excel(name = "题目ID", width = 20)
     private String questionId;
+    @Excel(name = "题目标题", width = 40)
     private String questionTitle;
     private String airagAppId;
 }

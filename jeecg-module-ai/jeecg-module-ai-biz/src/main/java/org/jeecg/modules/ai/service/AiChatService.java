@@ -136,13 +136,14 @@ public class AiChatService {
                 })
                 .concatWith(Mono.fromSupplier(() -> {
                     String markdown = acc.toString().trim();
-                    saveMessage(sessionId, "assistant", markdown);
+                    persistAssistantQuietly(sessionId, markdown);
                     return AiChatChunk.done(sessionId, markdown, preview.toString().trim(), createdAt);
                 }))
                 .timeout(Duration.ofSeconds(Math.max(30, properties.getTimeoutSeconds())))
                 .onErrorResume(e -> {
                     log.error("题目 AI 流式失败, sessionId={}", sessionId, e);
                     String markdown = acc.toString().trim();
+                    persistAssistantQuietly(sessionId, markdown);
                     String msg = e.getMessage() == null ? "AI 生成失败" : e.getMessage();
                     return Flux.just(AiChatChunk.error(sessionId, msg, markdown, preview.toString().trim(), createdAt));
                 });
@@ -234,6 +235,15 @@ public class AiChatService {
         msg.setCreateTime(new Date());
         msg.setUpdateTime(new Date());
         messageMapper.insert(msg);
+    }
+
+    /** 流式线程没有 Shiro Subject，写库失败不能把已经推出去的 token 打断 */
+    private void persistAssistantQuietly(String sessionId, String markdown) {
+        try {
+            saveMessage(sessionId, "assistant", markdown);
+        } catch (Exception e) {
+            log.warn("保存 AI 回复失败, sessionId={}", sessionId, e);
+        }
     }
 
     private String buildUserPrompt(IQuestionContextProvider.QuestionContext question, String title, String userMessage) {

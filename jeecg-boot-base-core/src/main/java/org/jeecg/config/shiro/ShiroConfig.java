@@ -247,6 +247,9 @@ public class ShiroConfig {
         // Fondia 客服 AI 流式（SSE 异步派发，需扩展 Shiro Filter 的 async 支持）
         registration.addUrlPatterns("/agent/ai/**");
         registration.addUrlPatterns("/agent/docs/**");
+        // App 题目 AI：Flux SSE 走异步派发，不注册会在 reactor 线程丢 SecurityManager
+        registration.addUrlPatterns("/api/ai/*");
+        registration.addUrlPatterns("/api/ai/**");
         //支持异步
         registration.setAsyncSupported(true);
         registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC);

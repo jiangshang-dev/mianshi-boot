@@ -189,9 +189,11 @@ public class MybatisInterceptor implements Interceptor {
 	private LoginUser getLoginUser() {
 		LoginUser sysUser = null;
 		try {
+			if (org.apache.shiro.util.ThreadContext.getSecurityManager() == null) {
+				return null;
+			}
 			sysUser = SecurityUtils.getSubject().getPrincipal() != null ? (LoginUser) SecurityUtils.getSubject().getPrincipal() : null;
 		} catch (Exception e) {
-			//e.printStackTrace();
 			sysUser = null;
 		}
 		return sysUser;
