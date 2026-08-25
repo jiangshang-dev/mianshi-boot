@@ -8,7 +8,7 @@ jeecg:
     is-concurrent: true
   signatureSecret: dd05f1c54d63749eda95f9fa6d49v442a
   signUrls: /sys/dict/getDictItems/*,/sys/dict/loadDict/*,/sys/dict/loadDictOrderByValue/*,/sys/dict/loadDictItem/*,/sys/dict/loadTreeData,/sys/api/queryTableDictItemsByCode,/sys/api/queryFilterTableDictInfo,/sys/api/queryTableDictByKeys,/sys/api/translateDictFromTable,/sys/api/translateDictFromTableByKeys,/sys/sendChangePwdSms,/sys/user/sendChangePhoneSms,/sys/sms,/desform/api/sendVerifyCode
-  uploadType: local
+  uploadType: alioss
   domainUrl:
     pc: http://localhost:3100
     app: http://localhost:8051
@@ -19,10 +19,10 @@ jeecg:
     excludeUrls: /test/jeecgDemo/demo3,/test/jeecgDemo/redisDemo/**,/bigscreen/category/**,/bigscreen/visual/**,/bigscreen/map/**,/jmreport/bigscreen2/**,/api/**,/user/auth/**,/user/profile/**
   smsSendType: aliyun
   oss:
-    accessKey: ??
-    secretKey: ??
+    accessKey: LTAI5tAMhyQ5M4ax36oedKcQ
+    secretKey: DqOLunL4Qt8bWSxhi2mEktfcUKacVG
     endpoint: oss-cn-beijing.aliyuncs.com
-    bucketName: jeecgdev
+    bucketName: myagentscope
     sms-template:
       signature:
       templateCode:
