@@ -1,0 +1,59 @@
+# Jeecg 内置 AI / RAG（码上 Offer 的 AgentScope 见 application-agentscope.yml）
+jeecg:
+  ai-chat:
+    enabled: true
+    model: deepseek-chat
+    apiKey: ??
+    apiHost: https://api.deepseek.com/v1
+    timeout: 60
+    skills-dir:
+    skills-shell-dir:
+    ai-model-draw:
+      provider: QWEN
+      model: wan2.2-t2i-flash
+      apiKey: sk-??
+      apiHost: https://dashscope.aliyuncs.com/api/v1/
+      timeout: 60
+    ai-model-pic-draw:
+      provider: QWEN
+      model: wan2.5-i2i-preview
+      apiKey: sk-??
+      apiHost: https://dashscope.aliyuncs.com/api/v1/
+      timeout: 60
+    ai-model-voice:
+      provider: ZHIPU
+      model: glm-tts
+      apiKey: ??
+      apiHost: https://open.bigmodel.cn/api/paas/v4
+      timeout: 60
+      voice: tongtong
+      speed: 1.0
+      volume: 0.0
+    ai-model-video:
+      provider: ZHIPU
+      model: ??
+      apiKey: sk-??
+      apiHost: https://api.deepseek.com/v1
+      timeout: 60
+      ffmpeg-path:
+      edge-tts-path:
+    ai-model-embed:
+      provider: QWEN
+      model: text-embedding-v1
+      apiKey: sk-??
+      apiHost: https://dashscope.aliyuncs.com/api/v1/services/
+      timeout: 60
+  ai-rag:
+    allow-sensitive-nodes: sql,stdio
+    embed-store:
+      host: 127.0.0.1
+      port: 5432
+      database: postgres
+      user: postgres
+      password: postgres
+      table: embeddings
+    brave-search:
+      api-key: ??
+      endpoint: https://api.search.brave.com/res/v1/web/search
+      count: 10
+      timeout: 15

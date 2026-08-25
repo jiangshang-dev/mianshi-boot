@@ -1,0 +1,65 @@
+jeecg:
+  custom-resource-prefix-path:
+  unicloud:
+    pushUrl:
+  firewall:
+    dataSourceSafe: false
+    lowCodeMode: dev
+    is-concurrent: true
+  signatureSecret: dd05f1c54d63749eda95f9fa6d49v442a
+  signUrls: /sys/dict/getDictItems/*,/sys/dict/loadDict/*,/sys/dict/loadDictOrderByValue/*,/sys/dict/loadDictItem/*,/sys/dict/loadTreeData,/sys/api/queryTableDictItemsByCode,/sys/api/queryFilterTableDictInfo,/sys/api/queryTableDictByKeys,/sys/api/translateDictFromTable,/sys/api/translateDictFromTableByKeys,/sys/sendChangePwdSms,/sys/user/sendChangePhoneSms,/sys/sms,/desform/api/sendVerifyCode
+  uploadType: alioss
+  domainUrl:
+    pc: http://localhost:3100
+    app: http://localhost:8051
+  path:
+    upload: /opt/upFiles
+    webapp: /opt/webapp
+  shiro:
+    excludeUrls: /test/jeecgDemo/demo3,/test/jeecgDemo/redisDemo/**,/bigscreen/category/**,/bigscreen/visual/**,/bigscreen/map/**,/jmreport/bigscreen2/**,/api/**
+  smsSendType: aliyun
+  oss:
+    accessKey: ??
+    secretKey: ??
+    endpoint: oss-cn-beijing.aliyuncs.com
+    bucketName: jeecgdev
+    sms-template:
+      signature:
+      templateCode:
+        SMS_175435174:
+        SMS_465391221:
+        SMS_175430166:
+  tencent:
+    endpoint: sms.tencentcloudapi.com
+    secretId: ??
+    secretKey: ??
+    sdkAppId: ??
+    region: ap-beijing
+  file-view-domain: http://fileview.jeecg.com
+  minio:
+    minio_url: http://minio.jeecg.com
+    minio_name: ??
+    minio_pass: ??
+    bucketName: otatest
+  jmreport:
+    saasMode:
+    firewall:
+      dataSourceSafe: false
+      lowCodeMode: dev
+    gao-de-api:
+      api-key: ??
+      secret-key: ??
+  xxljob:
+    enabled: false
+    adminAddresses: http://127.0.0.1:9080/xxl-job-admin
+    appname: ${spring.application.name}
+    accessToken: ''
+    address: 127.0.0.1:30007
+    ip: 127.0.0.1
+    port: 30007
+    logPath: logs/jeecg/job/jobhandler/
+    logRetentionDays: 30
+  baidu-api:
+    app-id: ??
+    api-key: ??
+    secret-key: ??
