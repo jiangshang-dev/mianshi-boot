@@ -185,8 +185,10 @@ public class ShiroConfig {
         //测试模块排除
         filterChainDefinitionMap.put("/test/seata/**", "anon");
 
-        // app接口排除
+        // app接口排除（精确路径 + 子路径，避免 /api/categories 本身被 jwt 拦截）
+        filterChainDefinitionMap.put("/api/categories", "anon");
         filterChainDefinitionMap.put("/api/categories/**", "anon");
+        filterChainDefinitionMap.put("/api/questions", "anon");
         filterChainDefinitionMap.put("/api/questions/**", "anon");
         // Fondia AI 助手：App 用 Authorization Bearer，自检用户态，不走 Jeecg X-Access-Token
         filterChainDefinitionMap.put("/api/ai/**", "anon");

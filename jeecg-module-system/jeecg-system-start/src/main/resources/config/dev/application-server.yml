@@ -25,6 +25,10 @@ logging:
     org.flywaydb: debug
     org.jeecg.modules.system.mapper: info
     org.jeecg.modules.demo.test.mapper: info
+    # App 点分类/题库时，控制台能看到请求路径和 Mapper SQL
+    org.springframework.web.servlet.DispatcherServlet: debug
+    org.jeecg.modules.mianshi: info
+    org.jeecg.modules.mianshi.mapper: debug
 
 knife4j:
   enable: true

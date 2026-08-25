@@ -7,6 +7,8 @@ mybatis-plus:
       table-underline: true
   configuration:
     call-setters-on-nulls: true
+    # 开发期在 IDEA 控制台打印 SQL；上线请去掉
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 minidao:
   base-package: org.jeecg.modules.jmreport.*,org.jeecg.modules.drag.*

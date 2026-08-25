@@ -8,8 +8,8 @@ spring:
       - optional:classpath:config/dev/application-spring.yml
       - optional:classpath:config/dev/application-mybatis.yml
       - optional:classpath:config/dev/application-jeecg.yml
-#      - optional:classpath:config/dev/application-ai.yml
-#      - optional:classpath:config/dev/application-auth.yml
+      - optional:classpath:config/dev/application-ai.yml
+      - optional:classpath:config/dev/application-auth.yml
   datasource:
     druid:
       stat-view-servlet:

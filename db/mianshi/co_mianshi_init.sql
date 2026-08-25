@@ -433,4 +433,42 @@ INSERT INTO `co_interview_question` (`id`, `create_by`, `create_time`, `role`, `
  '["Embedding","向量","检索","重排","Prompt","知识库"]',
  '如果检索结果不相关，你会怎么优化？', 1, 1);
 
+-- 技术方向示例题（避免 App 点进 Java/数据库/AI 时列表为空）
+INSERT INTO `co_question` (`id`, `create_by`, `create_time`, `title`, `category_id`, `category_name`, `tags`, `difficulty`, `hot`, `content`, `interview_answer`, `knowledge_points`, `status`) VALUES
+('java-basis-1', 'system', NOW(), '== 和 equals 的区别？', 'java.basis', '基础',
+ '["Java","基础"]', '初级', 0,
+ '== 比较引用（基本类型比数值）；equals 比较内容，需注意是否重写。',
+ '先讲基本类型和引用类型，再举 String 常量池的例子。',
+ '["equals","=="]', 1),
+('java-collection-1', 'system', NOW(), 'HashMap 在 JDK 1.8 中的底层结构？', 'java.collection', 'Java 集合',
+ '["集合","高频"]', '高频', 1,
+ 'JDK1.8 后：数组 + 链表 + 红黑树；树化阈值 8，退化 6；扩容 2 倍。',
+ 'HashMap 在 1.8 后是数组加链表或红黑树，顺着 put、hash、扩容讲。',
+ '["HashMap","红黑树"]', 1),
+('java-concurrent-1', 'system', NOW(), 'synchronized 和 ReentrantLock 区别？', 'java.concurrent', 'Java 并发',
+ '["并发"]', '中级', 0,
+ 'synchronized JVM 内置；ReentrantLock 可中断、公平锁、Condition。',
+ '从使用方式、底层实现、适用场景对比。',
+ '["synchronized","ReentrantLock"]', 1),
+('java-jvm-1', 'system', NOW(), 'JVM 内存结构有哪些？', 'java.jvm', 'JVM',
+ '["JVM"]', '中级', 1,
+ '堆、栈、方法区/元空间、程序计数器、本地方法栈。',
+ '先讲运行时数据区，再讲 GC 发生在哪些区域。',
+ '["JVM","运行时数据区"]', 1),
+('mysql-1', 'system', NOW(), 'MySQL 索引为什么用 B+ 树？', 'database.mysql', 'MySQL',
+ '["MySQL","索引"]', '中级', 1,
+ 'B+ 树适合磁盘 IO、范围查询、叶子节点链表。',
+ '对比 B 树和 Hash，说明 InnoDB 选型原因。',
+ '["B+树","索引"]', 1),
+('redis-db-1', 'system', NOW(), '缓存穿透、击穿、雪崩怎么解决？', 'database.redis', 'Redis',
+ '["Redis","缓存"]', '高频', 1,
+ '穿透：空值/布隆；击穿：互斥锁/逻辑过期；雪崩：过期打散/多级缓存/限流。',
+ '先区分三个概念，再分别讲方案和项目落地。',
+ '["缓存穿透","缓存击穿","缓存雪崩"]', 1),
+('ai-rag-1', 'system', NOW(), 'RAG 的基本流程是什么？', 'ai.rag', 'RAG',
+ '["RAG","高频"]', '中级', 1,
+ '文档切分 → Embedding → 向量检索 → 重排 → Prompt 注入 → LLM 生成。',
+ '从知识库构建、检索增强到生成回答完整讲一遍。',
+ '["RAG","Embedding"]', 1);
+
 SET FOREIGN_KEY_CHECKS = 1;
