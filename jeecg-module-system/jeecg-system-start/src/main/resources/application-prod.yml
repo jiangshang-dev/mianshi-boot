@@ -11,8 +11,8 @@ spring:
       - optional:classpath:config/dev/application-spring.yml
       - optional:classpath:config/dev/application-mybatis.yml
       - optional:classpath:config/dev/application-jeecg.yml
-  #      - optional:classpath:config/dev/application-ai.yml
-  #      - optional:classpath:config/dev/application-auth.yml
+      - optional:classpath:config/dev/application-ai.yml
+      - optional:classpath:config/dev/application-auth.yml
   datasource:
     druid:
       stat-view-servlet:
@@ -44,20 +44,20 @@ spring:
           slow-sql-millis: 5000
       datasource:
         master:
-          url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:3306/${MYSQL_DB:mianshi}?characterEncoding=UTF-8&useUnicode=true&useSSL=false&tinyInt1isBit=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
-          username: ${MYSQL_USER:root}
-          password: ${MYSQL_PASSWORD:123456}
+          url: jdbc:mysql://${MYSQL_HOST:rm-2zewdohwf3z10y6ru6o.mysql.rds.aliyuncs.com}:3306/${MYSQL_DB:mianshi}?characterEncoding=UTF-8&useUnicode=true&useSSL=false&tinyInt1isBit=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+          username: ${MYSQL_USER:jeecg}
+          password: ${MYSQL_PASSWORD:Ling@7ujm}
           driver-class-name: com.mysql.cj.jdbc.Driver
   data:
     redis:
       database: ${REDIS_DATABASE:0}
-      host: ${REDIS_HOST:127.0.0.1}
+      host: ${REDIS_HOST:103.233.254.223}
       port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
+      password: ${REDIS_PASSWORD:Ling@7ujm}
 
 jeecg:
   redisson:
-    address: ${REDIS_HOST:127.0.0.1}:${REDIS_PORT:6379}
-    password: ${REDIS_PASSWORD:}
+    address: ${REDIS_HOST:103.233.254.223}:${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:Ling@7ujm}
     type: STANDALONE
     enabled: true
