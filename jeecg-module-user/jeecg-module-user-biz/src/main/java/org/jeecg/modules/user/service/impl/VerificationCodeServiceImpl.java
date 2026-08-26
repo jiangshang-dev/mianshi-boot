@@ -1,12 +1,16 @@
 package org.jeecg.modules.user.service.impl;
 
 import cn.hutool.core.util.RandomUtil;
-import cn.hutool.extra.mail.MailUtil;
+import cn.hutool.core.util.StrUtil;
+import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.modules.user.service.IVerificationCodeService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 import java.util.concurrent.TimeUnit;
@@ -17,6 +21,12 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 @Service
 public class VerificationCodeServiceImpl implements IVerificationCodeService {
+
+    @Autowired
+    private JavaMailSender mailSender;
+
+    @Value("${spring.mail.username:}")
+    private String mailFrom;
 
     @Autowired
     private StringRedisTemplate redisTemplate;
@@ -55,19 +65,28 @@ public class VerificationCodeServiceImpl implements IVerificationCodeService {
         redisTemplate.opsForValue().set(retryKey, "1", CODE_RETRY_SECONDS, TimeUnit.SECONDS);
 
         try {
-            // 使用Hutool发送邮件
-            String title = "验证码";
+            if (StrUtil.isBlank(mailFrom)) {
+                throw new JeecgBootException("邮箱未配置 spring.mail.username");
+            }
+            String title = "码上 Offer 验证码";
             String content = String.format("您的验证码是：%s，%s分钟内有效。请勿泄露给他人。", code, CODE_EXPIRE_MINUTES);
-            // todo 发送邮件，上生产时记得打开注释
-             MailUtil.send(email, title, content, false);
-            log.info("验证码: {}", code);
-            log.info("发送邮箱验证码成功, email: {}, scene: {}, code: {}", email, scene, code);
-        } catch (Exception e) {
-            log.error("发送邮箱验证码失败", e);
-            // 发送失败时清理Redis
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
+            helper.setFrom(mailFrom);
+            helper.setTo(email);
+            helper.setSubject(title);
+            helper.setText(content, false);
+            mailSender.send(message);
+            log.info("发送邮箱验证码成功, email: {}, scene: {}", email, scene);
+        } catch (JeecgBootException e) {
             redisTemplate.delete(codeKey);
             redisTemplate.delete(retryKey);
-            throw new JeecgBootException("验证码发送失败，请稍后再试");
+            throw e;
+        } catch (Exception e) {
+            log.error("发送邮箱验证码失败, email: {}", email, e);
+            redisTemplate.delete(codeKey);
+            redisTemplate.delete(retryKey);
+            throw new JeecgBootException(StrUtil.blankToDefault(e.getMessage(), "验证码发送失败，请稍后再试"));
         }
     }
 

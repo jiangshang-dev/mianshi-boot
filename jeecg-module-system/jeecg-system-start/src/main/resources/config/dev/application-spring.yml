@@ -10,14 +10,22 @@ spring:
   mail:
     timeJobSend: false
     host: smtp.163.com
-    username: jeecgos@163.com
-    password: ??
+    port: 465
+    username: wuzhixin666@163.com
+    password: RVe5VbNd2KLpnHCL
+    protocol: smtps
+    default-encoding: UTF-8
     properties:
-      mail.smtp.timeout: 10000
-      mail.smtp.connectiontimeout: 10000
-      mail.smtp.writetimeout: 10000
       mail.smtp.auth: true
-      smtp.ssl.enable: true
+      mail.smtps.auth: true
+      mail.smtp.ssl.enable: true
+      mail.smtp.ssl.required: true
+      mail.smtp.ssl.trust: smtp.163.com
+      mail.smtps.ssl.trust: smtp.163.com
+      mail.smtp.ssl.protocols: TLSv1.2
+      mail.smtp.connectiontimeout: 15000
+      mail.smtp.timeout: 15000
+      mail.smtp.writetimeout: 15000
   quartz:
     job-store-type: jdbc
     jdbc:
