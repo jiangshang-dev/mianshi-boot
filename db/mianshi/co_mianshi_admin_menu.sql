@@ -22,6 +22,7 @@ VALUES
 -- 叶子菜单
 INSERT INTO `sys_permission` (`id`, `parent_id`, `name`, `url`, `component`, `is_route`, `component_name`, `redirect`, `menu_type`, `perms`, `perms_type`, `sort_no`, `always_show`, `icon`, `is_leaf`, `keep_alive`, `hidden`, `hide_tab`, `description`, `create_by`, `create_time`, `update_by`, `update_time`, `del_flag`, `rule_flag`, `status`, `internal_or_external`)
 VALUES
+('co_menu_catgroup', 'co_menu_content', '分类分区', '/mianshi/categoryGroup', 'mianshi/categoryGroup/index', 1, NULL, NULL, 1, NULL, '1', 0.50, 0, NULL, 1, 0, 0, 0, '首页分区与配色，动态驱动 App', 'admin', NOW(), NULL, NULL, 0, 0, '1', 0),
 ('co_menu_category', 'co_menu_content', '分类管理', '/mianshi/category', 'mianshi/category/index', 1, NULL, NULL, 1, NULL, '1', 1.00, 0, NULL, 1, 0, 0, 0, NULL, 'admin', NOW(), NULL, NULL, 0, 0, '1', 0),
 ('co_menu_question', 'co_menu_content', '题目管理', '/mianshi/question', 'mianshi/question/index', 1, NULL, NULL, 1, NULL, '1', 2.00, 0, NULL, 1, 0, 0, 0, NULL, 'admin', NOW(), NULL, NULL, 0, 0, '1', 0),
 ('co_menu_ivq', 'co_menu_content', '模拟面试题', '/mianshi/interviewQuestion', 'mianshi/interviewQuestion/index', 1, NULL, NULL, 1, NULL, '1', 3.00, 0, NULL, 1, 0, 0, 0, NULL, 'admin', NOW(), NULL, NULL, 0, 0, '1', 0),

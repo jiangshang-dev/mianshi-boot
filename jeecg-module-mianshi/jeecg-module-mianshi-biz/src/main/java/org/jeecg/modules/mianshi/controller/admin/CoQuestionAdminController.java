@@ -52,7 +52,7 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
         if (StringUtils.isBlank(entity.getId()) || !MianshiIds.isNumericId(entity.getId())) {
             entity.setId(MianshiIds.snowflake());
         }
-        fillCategory(entity);
+        fillCategory(entity, true);
         service.save(entity);
         categoryService.refreshArticleCount(entity.getCategoryId());
         return Result.OK("添加成功!");
@@ -63,10 +63,12 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
     @RequestMapping(value = "/edit", method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<String> edit(@RequestBody CoQuestion entity) {
         CoQuestion old = service.getById(entity.getId());
-        fillCategory(entity);
+        fillCategory(entity, false);
         service.updateById(entity);
-        categoryService.refreshArticleCount(entity.getCategoryId());
+        String catId = StringUtils.defaultIfBlank(entity.getCategoryId(), old != null ? old.getCategoryId() : null);
+        categoryService.refreshArticleCount(catId);
         if (old != null && StringUtils.isNotBlank(old.getCategoryId())
+                && StringUtils.isNotBlank(entity.getCategoryId())
                 && !old.getCategoryId().equals(entity.getCategoryId())) {
             categoryService.refreshArticleCount(old.getCategoryId());
         }
@@ -121,15 +123,17 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
         return super.importExcel(request, response, CoQuestion.class);
     }
 
-    private void fillCategory(CoQuestion entity) {
-        if (entity.getStatus() == null) {
-            entity.setStatus(1);
-        }
-        if (entity.getHot() == null) {
-            entity.setHot(0);
-        }
-        if (entity.getViewCount() == null) {
-            entity.setViewCount(0);
+    private void fillCategory(CoQuestion entity, boolean isAdd) {
+        if (isAdd) {
+            if (entity.getStatus() == null) {
+                entity.setStatus(1);
+            }
+            if (entity.getHot() == null) {
+                entity.setHot(0);
+            }
+            if (entity.getViewCount() == null) {
+                entity.setViewCount(0);
+            }
         }
         if (StringUtils.isBlank(entity.getCategoryId())) {
             return;

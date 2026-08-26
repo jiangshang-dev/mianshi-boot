@@ -58,3 +58,9 @@ jeecg:
     password: ${REDIS_PASSWORD:}
     type: STANDALONE
     enabled: true
+
+mianshi:
+  collect:
+    interval-ms: 1800
+    timeout-ms: 20000
+    leetcode-origin: https://leetcode.cn
