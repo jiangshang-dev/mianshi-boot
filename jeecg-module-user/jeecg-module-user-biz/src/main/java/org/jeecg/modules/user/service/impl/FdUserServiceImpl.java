@@ -19,6 +19,7 @@ import org.jeecg.modules.user.dto.UpdateUserProfileDTO;
 import org.jeecg.modules.user.entity.FdUser;
 import org.jeecg.modules.user.entity.FdUserAuth;
 import org.jeecg.modules.user.config.HuaweiOAuthProperties;
+import org.jeecg.modules.user.enums.ClientSource;
 import org.jeecg.modules.user.enums.IdentityTypeEnum;
 import org.jeecg.modules.user.handler.ThirdPartyLoginHandler;
 import org.jeecg.modules.user.mapper.FdUserMapper;
@@ -112,6 +113,7 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
             existingAuth.setUpdateTime(System.currentTimeMillis());
             userAuthService.updateById(existingAuth);
             syncThirdPartyProfile(user, loginDTO);
+            applyClientSource(user, loginDTO.getClientSource(), false);
             this.updateById(user);
         } else {
             // 4.2 不存在授权记录，创建新用户和授权记录
@@ -120,6 +122,7 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
             
             // 创建新用户
             user = handler.buildNewUser(loginDTO, thirdPartyUserInfo);
+            applyClientSource(user, loginDTO.getClientSource(), true);
             this.save(user);
 
             // 创建授权记录
@@ -287,6 +290,7 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
         thirdPartyLoginDTO.setNickname(nickname);
         thirdPartyLoginDTO.setAvatar(avatar);
         thirdPartyLoginDTO.setPhone(loginDTO.getPhone());
+        thirdPartyLoginDTO.setClientSource(loginDTO.getClientSource());
         return thirdPartyLogin(thirdPartyLoginDTO);
     }
 
@@ -736,6 +740,17 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
             user.setAvatar(loginDTO.getAvatar());
         }
         user.setUpdateTime(System.currentTimeMillis());
+    }
+
+    private void applyClientSource(FdUser user, String raw, boolean isNewUser) {
+        String source = ClientSource.normalize(raw);
+        if (oConvertUtils.isEmpty(source)) {
+            return;
+        }
+        user.setClientSource(source);
+        if (isNewUser || oConvertUtils.isEmpty(user.getRegisterSource())) {
+            user.setRegisterSource(source);
+        }
     }
 
     /**

@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS co_user (
   member_status int DEFAULT 0,
   member_expire_time bigint DEFAULT NULL,
   member_plan_code varchar(64) DEFAULT NULL,
+  register_source varchar(16) DEFAULT NULL COMMENT '注册端 harmony/ios/android',
+  client_source varchar(16) DEFAULT NULL COMMENT '最近登录端 harmony/ios/android',
   status int DEFAULT 1,
   create_user int DEFAULT NULL,
   create_time bigint DEFAULT NULL,

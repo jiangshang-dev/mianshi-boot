@@ -127,6 +127,14 @@ public class FdUser implements Serializable {
     @Schema(description = "当前生效套餐编码")
     private String memberPlanCode;
 
+    /**首次注册端 harmony/ios/android*/
+    @Schema(description = "首次注册端 harmony/ios/android")
+    private String registerSource;
+
+    /**最近登录端 harmony/ios/android*/
+    @Schema(description = "最近登录端 harmony/ios/android")
+    private String clientSource;
+
     /**账号状态 (1:正常, 0:禁用, -1:已注销)*/
     @Schema(description = "账号状态 (1:正常, 0:禁用, -1:已注销)")
     private Integer status;

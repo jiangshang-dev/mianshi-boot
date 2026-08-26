@@ -33,4 +33,7 @@ public class ThirdPartyLoginDTO {
 
     @Schema(description = "邮箱(首次登录时可选)")
     private String email;
+
+    @Schema(description = "登录端：harmony / ios / android")
+    private String clientSource;
 }

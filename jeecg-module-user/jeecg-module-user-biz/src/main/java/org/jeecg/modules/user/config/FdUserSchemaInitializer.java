@@ -54,6 +54,8 @@ public class FdUserSchemaInitializer implements ApplicationRunner {
                   member_status int DEFAULT 0,
                   member_expire_time bigint DEFAULT NULL,
                   member_plan_code varchar(64) DEFAULT NULL,
+                  register_source varchar(16) DEFAULT NULL,
+                  client_source varchar(16) DEFAULT NULL,
                   status int DEFAULT 1,
                   create_user int DEFAULT NULL,
                   create_time bigint DEFAULT NULL,
@@ -104,6 +106,10 @@ public class FdUserSchemaInitializer implements ApplicationRunner {
             stmt.execute(userSql);
             stmt.execute(authSql);
             stmt.execute(feedbackSql);
+            ensureColumn(conn, stmt, "co_user", "register_source",
+                    "varchar(16) DEFAULT NULL COMMENT '注册端 harmony/ios/android'");
+            ensureColumn(conn, stmt, "co_user", "client_source",
+                    "varchar(16) DEFAULT NULL COMMENT '最近登录端 harmony/ios/android'");
             log.info("App 用户表 co_user / co_user_auth / co_user_feedback 已就绪");
         } catch (Exception e) {
             log.error("初始化 App 用户表失败", e);
@@ -123,6 +129,23 @@ public class FdUserSchemaInitializer implements ApplicationRunner {
 
     private boolean tableExists(Connection conn, String tableName) throws Exception {
         try (ResultSet rs = conn.getMetaData().getTables(conn.getCatalog(), null, tableName, new String[]{"TABLE"})) {
+            return rs.next();
+        }
+    }
+
+    private void ensureColumn(Connection conn, Statement stmt, String table, String column, String definition) {
+        try {
+            if (!columnExists(conn, table, column)) {
+                stmt.execute("ALTER TABLE `" + table + "` ADD COLUMN `" + column + "` " + definition);
+                log.info("已为 {} 增加列 {}", table, column);
+            }
+        } catch (Exception e) {
+            log.warn("为 {} 增加列 {} 跳过: {}", table, column, e.getMessage());
+        }
+    }
+
+    private boolean columnExists(Connection conn, String table, String column) throws Exception {
+        try (ResultSet rs = conn.getMetaData().getColumns(conn.getCatalog(), null, table, column)) {
             return rs.next();
         }
     }

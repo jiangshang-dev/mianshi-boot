@@ -27,6 +27,10 @@ public class CoAppUser implements Serializable {
     @Excel(name = "手机号", width = 16)
     private String phone;
     private String email;
+    @Excel(name = "注册来源", width = 12)
+    private String registerSource;
+    @Excel(name = "最近登录端", width = 12)
+    private String clientSource;
     @Excel(name = "状态", width = 10)
     private Integer status;
     @Excel(name = "创建时间", width = 20)

@@ -33,4 +33,7 @@ public class HuaweiLoginDTO {
 
     @Schema(description = "华为 UnionID（无 token 时兜底）")
     private String unionId;
+
+    @Schema(description = "登录端：harmony / ios / android")
+    private String clientSource;
 }
