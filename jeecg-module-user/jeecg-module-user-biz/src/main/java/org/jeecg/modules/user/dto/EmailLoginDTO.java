@@ -21,4 +21,7 @@ public class EmailLoginDTO {
     @NotBlank(message = "验证码不能为空")
     @Schema(description = "验证码", required = true)
     private String code;
+
+    @Schema(description = "登录端：harmony / ios / android")
+    private String clientSource;
 }

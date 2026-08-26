@@ -170,12 +170,17 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
             user.setCreateTime(System.currentTimeMillis());
             user.setUpdateTime(System.currentTimeMillis());
             setPlainPassword(user, DEFAULT_EMAIL_PASSWORD);
+            applyClientSource(user, loginDTO.getClientSource(), true);
             this.save(user);
         } else if (!hasPassword(user)) {
             // 兼容历史邮箱用户：补全默认密码以便生成 Token
             setPlainPassword(user, DEFAULT_EMAIL_PASSWORD);
             user.setUpdateTime(System.currentTimeMillis());
+            applyClientSource(user, loginDTO.getClientSource(), false);
             updateById(user);
+        } else {
+            applyClientSource(user, loginDTO.getClientSource(), false);
+            this.updateById(user);
         }
 
         assertAccountActive(user);

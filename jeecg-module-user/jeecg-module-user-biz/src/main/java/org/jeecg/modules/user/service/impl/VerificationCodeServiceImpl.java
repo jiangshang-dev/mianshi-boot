@@ -59,7 +59,7 @@ public class VerificationCodeServiceImpl implements IVerificationCodeService {
             String title = "验证码";
             String content = String.format("您的验证码是：%s，%s分钟内有效。请勿泄露给他人。", code, CODE_EXPIRE_MINUTES);
             // todo 发送邮件，上生产时记得打开注释
-            // MailUtil.send(email, title, content, false);
+             MailUtil.send(email, title, content, false);
             log.info("验证码: {}", code);
             log.info("发送邮箱验证码成功, email: {}, scene: {}, code: {}", email, scene, code);
         } catch (Exception e) {
