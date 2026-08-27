@@ -39,6 +39,12 @@ public class CoAppUserAdminController extends JeecgController<CoAppUser, CoAppUs
     @Operation(summary = "App用户-添加")
     @PostMapping("/add")
     public Result<String> add(@RequestBody CoAppUser entity) {
+        if (entity.getAiEnabled() == null) {
+            entity.setAiEnabled(1);
+        }
+        if (entity.getAiViolateCount() == null) {
+            entity.setAiViolateCount(0);
+        }
         service.save(entity);
         return Result.OK("添加成功!");
     }
@@ -47,6 +53,9 @@ public class CoAppUserAdminController extends JeecgController<CoAppUser, CoAppUs
     @Operation(summary = "App用户-编辑")
     @RequestMapping(value = "/edit", method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<String> edit(@RequestBody CoAppUser entity) {
+        if (entity.getAiEnabled() != null && entity.getAiEnabled() == 1) {
+            entity.setAiViolateCount(0);
+        }
         service.updateById(entity);
         return Result.OK("编辑成功!");
     }

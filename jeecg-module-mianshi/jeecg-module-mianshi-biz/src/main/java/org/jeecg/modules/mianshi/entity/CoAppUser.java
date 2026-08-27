@@ -33,6 +33,10 @@ public class CoAppUser implements Serializable {
     private String clientSource;
     @Excel(name = "状态", width = 10)
     private Integer status;
+    @Excel(name = "AI开关", width = 10)
+    private Integer aiEnabled;
+    @Excel(name = "AI违规次数", width = 12)
+    private Integer aiViolateCount;
     @Excel(name = "创建时间", width = 20)
     private Long createTime;
     private Long updateTime;

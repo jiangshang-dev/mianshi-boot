@@ -18,4 +18,7 @@ public class AliyunGreenProperties {
 
     /** 例如 green-cip.cn-shanghai.aliyuncs.com */
     private String endpoint = "green-cip.cn-shanghai.aliyuncs.com";
+
+    /** 违规提问达到该次数后关闭账号 AI 功能 */
+    private int maxViolateCount = 3;
 }

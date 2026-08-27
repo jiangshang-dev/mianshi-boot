@@ -31,8 +31,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -46,6 +44,7 @@ public class AiInterviewService {
     private static final String QUESTION_ID = "interview";
 
     private final AliyunContentModerationService moderationService;
+    private final AiUserGuardService userGuardService;
     private final AgentScopeProperties properties;
     private final PromptLoader promptLoader;
     private final AgentStateStore agentStateStore;
@@ -61,6 +60,7 @@ public class AiInterviewService {
             CoAiChatSessionMapper sessionMapper,
             CoAiChatMessageMapper messageMapper,
             AliyunContentModerationService moderationService,
+            AiUserGuardService userGuardService,
             ObjectProvider<IResumeContextProvider> resumeContextProvider) {
         this.properties = properties;
         this.promptLoader = promptLoader;
@@ -69,6 +69,7 @@ public class AiInterviewService {
         this.messageMapper = messageMapper;
         this.resumeContextProvider = resumeContextProvider;
         this.moderationService = moderationService;
+        this.userGuardService = userGuardService;
         this.harnessWorkspace = Path.of(System.getProperty("java.io.tmpdir"), "mianshi-harness");
         try {
             Files.createDirectories(this.harnessWorkspace);
@@ -87,16 +88,16 @@ public class AiInterviewService {
         if (StringUtils.isBlank(request.getUserId())) {
             return Flux.just(AiChatChunk.error(null, "请先登录后再使用 AI 面试", "", "", System.currentTimeMillis()));
         }
+        if (!userGuardService.isEnabled(request.getUserId())) {
+            return userGuardService.error(request.getSessionId(), userGuardService.disabledMessage());
+        }
 
-        ModerationResult moderate = moderationService.moderate(request.getMessage());
-        if (moderate.isReject()) {
-            LocalDateTime dateTime = LocalDateTime.now();
-            // 转毫秒时间戳
-            long createdAt = dateTime.toInstant(ZoneOffset.UTC).toEpochMilli();
-            return Flux.just(AiChatChunk.error(
-                    request.getSessionId(), "与面试问题无关，请换个问题",
-                    "与面试问题无关，请换个问题", "与面试问题无关，请换个问题", createdAt)
-            );
+        if (StringUtils.isNotBlank(request.getMessage())) {
+            ModerationResult moderate = moderationService.moderate(request.getMessage());
+            if (moderate.isReject()) {
+                String hint = userGuardService.onRejected(request.getUserId(), "与面试问题无关，请换个问题");
+                return userGuardService.error(request.getSessionId(), hint);
+            }
         }
 
         String action = StringUtils.defaultIfBlank(request.getAction(),
