@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS co_user (
   taste_preference varchar(128) DEFAULT NULL,
   dietary_preference varchar(128) DEFAULT NULL,
   notify_enabled int DEFAULT 1,
+  ai_enabled int DEFAULT 1 COMMENT 'AI开关 1开 0关',
+  ai_violate_count int DEFAULT 0 COMMENT 'AI违规提问次数',
   activity_enabled int DEFAULT 1,
   growth_value int DEFAULT 0,
   points int DEFAULT 0,
@@ -67,3 +69,7 @@ CREATE TABLE IF NOT EXISTS co_user_feedback (
   PRIMARY KEY (id),
   KEY idx_co_user_feedback_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='App用户反馈';
+
+ALTER TABLE co_user
+    ADD COLUMN ai_enabled int DEFAULT 1 COMMENT 'AI开关 1开 0关',
+  ADD COLUMN ai_violate_count int DEFAULT 0 COMMENT 'AI违规提问次数';
