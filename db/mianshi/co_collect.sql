@@ -1,7 +1,9 @@
--- 智能采集任务 + 知识库素材
+-- 智能采集任务 + 知识库素材（仅建表，不插菜单、不改任务状态）
 -- 库：mianshi（与 application-dev.yml 的 MYSQL_DB 一致）
--- 手动执行，启动类不再建表。
--- mysql -u root -p mianshi < db/mianshi/co_collect.sql
+-- 本脚本不会被启动类执行。需要时自己在客户端跑。
+-- 菜单请在「系统管理 → 菜单管理」自行新增；字段参考 db/mianshi/co_mianshi_admin_menu.sql
+--   知识库：组件 mianshi/material/index ，路由 /mianshi/material
+--   智能采集：组件 mianshi/collect/index ，路由 /mianshi/collect
 
 SET NAMES utf8mb4;
 
