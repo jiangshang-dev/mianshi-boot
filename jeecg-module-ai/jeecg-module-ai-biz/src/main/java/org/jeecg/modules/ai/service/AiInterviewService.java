@@ -19,6 +19,8 @@ import org.jeecg.modules.ai.entity.CoAiChatMessage;
 import org.jeecg.modules.ai.entity.CoAiChatSession;
 import org.jeecg.modules.ai.mapper.CoAiChatMessageMapper;
 import org.jeecg.modules.ai.mapper.CoAiChatSessionMapper;
+import org.jeecg.modules.ai.moderation.AliyunContentModerationService;
+import org.jeecg.modules.ai.moderation.ModerationResult;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -29,6 +31,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -41,6 +45,7 @@ public class AiInterviewService {
 
     private static final String QUESTION_ID = "interview";
 
+    private final AliyunContentModerationService moderationService;
     private final AgentScopeProperties properties;
     private final PromptLoader promptLoader;
     private final AgentStateStore agentStateStore;
@@ -55,6 +60,7 @@ public class AiInterviewService {
             AgentStateStore agentStateStore,
             CoAiChatSessionMapper sessionMapper,
             CoAiChatMessageMapper messageMapper,
+            AliyunContentModerationService moderationService,
             ObjectProvider<IResumeContextProvider> resumeContextProvider) {
         this.properties = properties;
         this.promptLoader = promptLoader;
@@ -62,6 +68,7 @@ public class AiInterviewService {
         this.sessionMapper = sessionMapper;
         this.messageMapper = messageMapper;
         this.resumeContextProvider = resumeContextProvider;
+        this.moderationService = moderationService;
         this.harnessWorkspace = Path.of(System.getProperty("java.io.tmpdir"), "mianshi-harness");
         try {
             Files.createDirectories(this.harnessWorkspace);
@@ -79,6 +86,17 @@ public class AiInterviewService {
         }
         if (StringUtils.isBlank(request.getUserId())) {
             return Flux.just(AiChatChunk.error(null, "请先登录后再使用 AI 面试", "", "", System.currentTimeMillis()));
+        }
+
+        ModerationResult moderate = moderationService.moderate(request.getMessage());
+        if (moderate.isReject()) {
+            LocalDateTime dateTime = LocalDateTime.now();
+            // 转毫秒时间戳
+            long createdAt = dateTime.toInstant(ZoneOffset.UTC).toEpochMilli();
+            return Flux.just(AiChatChunk.error(
+                    request.getSessionId(), "与面试问题无关，请换个问题",
+                    "与面试问题无关，请换个问题", "与面试问题无关，请换个问题", createdAt)
+            );
         }
 
         String action = StringUtils.defaultIfBlank(request.getAction(),
