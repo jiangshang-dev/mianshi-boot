@@ -24,3 +24,10 @@ mianshi:
     small-model: ${LLM_SMALL_MODEL:qwen-turbo}
     strong-model: ${LLM_MODEL_NAME:qwen3.8-max}
     llm-timeout-ms: 90000
+
+offer:
+  aliyun-green:
+    enabled: true
+    accessKeyId: LTAI5tAMhyQ5M4ax36oedKcQ
+    accessKeySecret: DqOLunL4Qt8bWSxhi2mEktfcUKacVG
+    endpoint: "green-cip.cn-shanghai.aliyuncs.com"
