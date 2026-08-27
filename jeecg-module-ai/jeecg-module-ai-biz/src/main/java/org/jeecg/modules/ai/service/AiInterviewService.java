@@ -89,14 +89,23 @@ public class AiInterviewService {
             return Flux.just(AiChatChunk.error(null, "请先登录后再使用 AI 面试", "", "", System.currentTimeMillis()));
         }
         if (!userGuardService.isEnabled(request.getUserId())) {
-            return userGuardService.error(request.getSessionId(), userGuardService.disabledMessage());
+            String hint = userGuardService.disabledMessage();
+            String title = buildTitle(request);
+            CoAiChatSession session = resolveSession(request, title);
+            String action = StringUtils.defaultIfBlank(request.getAction(),
+                    StringUtils.isBlank(request.getMessage()) ? "start" : "chat");
+            persistRejectedQuietly(session.getId(), persistUserText(action, request.getMessage()), hint);
+            return userGuardService.error(session.getId(), hint);
         }
 
         if (StringUtils.isNotBlank(request.getMessage())) {
             ModerationResult moderate = moderationService.moderate(request.getMessage());
             if (moderate.isReject()) {
                 String hint = userGuardService.onRejected(request.getUserId(), "与面试问题无关，请换个问题");
-                return userGuardService.error(request.getSessionId(), hint);
+                String title = buildTitle(request);
+                CoAiChatSession session = resolveSession(request, title);
+                persistRejectedQuietly(session.getId(), request.getMessage(), hint);
+                return userGuardService.error(session.getId(), hint);
             }
         }
 
@@ -262,6 +271,15 @@ public class AiInterviewService {
             saveMessage(sessionId, "assistant", markdown);
         } catch (Exception e) {
             log.warn("保存模拟面试回复失败, sessionId={}", sessionId, e);
+        }
+    }
+
+    private void persistRejectedQuietly(String sessionId, String userText, String hint) {
+        try {
+            saveMessage(sessionId, "user", userText);
+            saveMessage(sessionId, "assistant", hint);
+        } catch (Exception e) {
+            log.warn("保存违规面试问答失败, sessionId={}", sessionId, e);
         }
     }
 

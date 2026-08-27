@@ -87,13 +87,24 @@ public class AiChatService {
             return Flux.just(AiChatChunk.error(null, "请先登录后再使用 AI", "", "", System.currentTimeMillis()));
         }
         if (!userGuardService.isEnabled(request.getUserId())) {
-            return userGuardService.error(request.getSessionId(), userGuardService.disabledMessage());
+            String hint = userGuardService.disabledMessage();
+            IQuestionContextProvider.QuestionContext question = resolveQuestion(request.getQuestionId());
+            String title = StringUtils.defaultIfBlank(request.getTitle(),
+                    question != null ? question.title() : "面试题");
+            CoAiChatSession session = resolveSession(request, title);
+            persistRejectedQuietly(session.getId(), request.getMessage(), hint);
+            return userGuardService.error(session.getId(), hint);
         }
 
         ModerationResult moderate = moderationService.moderate(request.getMessage());
         if (moderate.isReject()) {
             String hint = userGuardService.onRejected(request.getUserId(), "与本题问题无关，请换个问题");
-            return userGuardService.error(request.getSessionId(), hint);
+            IQuestionContextProvider.QuestionContext question = resolveQuestion(request.getQuestionId());
+            String title = StringUtils.defaultIfBlank(request.getTitle(),
+                    question != null ? question.title() : "面试题");
+            CoAiChatSession session = resolveSession(request, title);
+            persistRejectedQuietly(session.getId(), request.getMessage(), hint);
+            return userGuardService.error(session.getId(), hint);
         }
 
         IQuestionContextProvider.QuestionContext question = resolveQuestion(request.getQuestionId());
@@ -242,6 +253,15 @@ public class AiChatService {
             saveMessage(sessionId, "assistant", markdown);
         } catch (Exception e) {
             log.warn("保存 AI 回复失败, sessionId={}", sessionId, e);
+        }
+    }
+
+    private void persistRejectedQuietly(String sessionId, String userText, String hint) {
+        try {
+            saveMessage(sessionId, "user", userText);
+            saveMessage(sessionId, "assistant", hint);
+        } catch (Exception e) {
+            log.warn("保存违规问答失败, sessionId={}", sessionId, e);
         }
     }
 
