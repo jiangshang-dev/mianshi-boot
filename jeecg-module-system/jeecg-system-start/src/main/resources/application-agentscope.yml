@@ -16,3 +16,11 @@ agentscope:
     timeout-seconds: ${LLM_TIMEOUT_SECONDS:180}
     redis:
       key-prefix: ${AGENTSCOPE_REDIS_KEY_PREFIX:jeecg-ai:session:}
+
+mianshi:
+  collect:
+    llm-base-url: ${LLM_BASE_URL:https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1}
+    llm-api-key: ${LLM_API_KEY:sk-sp-H.XMLRH.Y6F9.MEUCIEAtQ0KSpVo5OwewjAnhy2YIESrnbBxmDXpZ9sxlN5MHAiEAzVX9zCHyiRgSn8KbOL7zlwrolV6MdsYmcEbazO3FS1U}
+    small-model: ${LLM_SMALL_MODEL:qwen-turbo}
+    strong-model: ${LLM_MODEL_NAME:qwen3.8-max}
+    llm-timeout-ms: 90000
