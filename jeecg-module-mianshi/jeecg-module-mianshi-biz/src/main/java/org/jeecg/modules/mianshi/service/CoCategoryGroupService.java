@@ -14,9 +14,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class CoCategoryGroupService extends ServiceImpl<CoCategoryGroupMapper, CoCategoryGroup> {
@@ -45,8 +47,21 @@ public class CoCategoryGroupService extends ServiceImpl<CoCategoryGroupMapper, C
             byGroup.computeIfAbsent(group, k -> new ArrayList<>()).add(category);
         }
 
+        List<CoCategoryGroup> allGroups = list(new LambdaQueryWrapper<CoCategoryGroup>()
+                .orderByAsc(CoCategoryGroup::getOrderNum)
+                .orderByAsc(CoCategoryGroup::getName));
+        Set<String> knownNames = new HashSet<>();
+        for (CoCategoryGroup group : allGroups) {
+            if (StringUtils.isNotBlank(group.getName())) {
+                knownNames.add(group.getName());
+            }
+        }
+
         List<CategoryGroupAppVo> sections = new ArrayList<>();
-        for (CoCategoryGroup group : listEnabled()) {
+        for (CoCategoryGroup group : allGroups) {
+            if (group.getStatus() == null || group.getStatus() != 1) {
+                continue;
+            }
             List<CategoryVo> items = byGroup.remove(group.getName());
             if (items == null || items.isEmpty()) {
                 continue;
@@ -54,7 +69,7 @@ public class CoCategoryGroupService extends ServiceImpl<CoCategoryGroupMapper, C
             sections.add(toVo(group, items));
         }
         for (Map.Entry<String, List<CategoryVo>> extra : byGroup.entrySet()) {
-            if (extra.getValue().isEmpty()) {
+            if (extra.getValue().isEmpty() || knownNames.contains(extra.getKey())) {
                 continue;
             }
             CoCategoryGroup fallback = new CoCategoryGroup();

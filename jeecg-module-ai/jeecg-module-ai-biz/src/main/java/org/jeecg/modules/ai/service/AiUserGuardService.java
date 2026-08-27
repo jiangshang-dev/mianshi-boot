@@ -46,7 +46,9 @@ public class AiUserGuardService {
             return prefix;
         }
         int maxViolate = Math.max(1, greenProperties.getMaxViolateCount());
-        mapper.incrementViolate(userId, maxViolate, System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        mapper.incrementViolate(userId, now);
+        mapper.disableIfReached(userId, maxViolate, now);
         int used = nvl(mapper.findViolateCount(userId));
         int remaining = Math.max(0, maxViolate - used);
         if (remaining <= 0 || !isEnabled(userId)) {

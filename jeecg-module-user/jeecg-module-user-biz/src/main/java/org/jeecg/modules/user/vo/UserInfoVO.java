@@ -69,6 +69,9 @@ public class UserInfoVO {
     @Schema(description = "消息通知 1开 0关")
     private Integer notifyEnabled;
 
+    @Schema(description = "AI功能 1开 0关")
+    private Integer aiEnabled;
+
     @Schema(description = "参与活动 1开 0关")
     private Integer activityEnabled;
 

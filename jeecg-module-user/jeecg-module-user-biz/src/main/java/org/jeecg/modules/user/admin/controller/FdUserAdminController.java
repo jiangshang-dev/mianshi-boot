@@ -56,6 +56,9 @@ public class FdUserAdminController extends JeecgController<FdUser, IFdUserServic
     public Result<String> edit(@RequestBody FdUser fdUser) {
         fdUser.setPassword(null);
         fdUser.setUpdateTime(System.currentTimeMillis());
+        if (fdUser.getAiEnabled() != null && fdUser.getAiEnabled() == 1) {
+            fdUser.setAiViolateCount(0);
+        }
         service.updateById(fdUser);
         return Result.OK("编辑成功");
     }

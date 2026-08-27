@@ -6,21 +6,29 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.shiro.SecurityUtils;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.common.aspect.annotation.AutoLog;
 import org.jeecg.common.system.query.QueryGenerator;
 import org.jeecg.common.system.vo.LoginUser;
+import org.jeecg.modules.mianshi.config.CoCollectProgressHub;
 import org.jeecg.modules.mianshi.entity.CoCollectTask;
 import org.jeecg.modules.mianshi.service.CoCollectService;
 import org.jeecg.modules.mianshi.vo.CoCollectRunRequest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.nio.charset.StandardCharsets;
 
 @Slf4j
 @Tag(name = "码上Offer-智能采集")
@@ -29,9 +37,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class CoCollectAdminController {
 
     private final CoCollectService collectService;
+    private final CoCollectProgressHub progressHub;
 
-    public CoCollectAdminController(CoCollectService collectService) {
+    public CoCollectAdminController(CoCollectService collectService, CoCollectProgressHub progressHub) {
         this.collectService = collectService;
+        this.progressHub = progressHub;
     }
 
     @Operation(summary = "智能采集-分页任务")
@@ -52,10 +62,25 @@ public class CoCollectAdminController {
     }
 
     @AutoLog(value = "智能采集-开始")
-    @Operation(summary = "智能采集-按所选分类精准采集")
+    @Operation(summary = "智能采集-根据知识库和截图生成题目")
     @PostMapping("/run")
     public Result<CoCollectTask> run(@RequestBody CoCollectRunRequest request) {
         return Result.OK(collectService.start(request, currentUsername()));
+    }
+
+    @Operation(summary = "智能采集-SSE 进度")
+    @GetMapping(value = "/progress/{id}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter progress(@PathVariable("id") String id, HttpServletResponse response) {
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType(MediaType.TEXT_EVENT_STREAM_VALUE);
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-cache, no-store, no-transform");
+        response.setHeader(HttpHeaders.CONNECTION, "keep-alive");
+        response.setHeader("X-Accel-Buffering", "no");
+        CoCollectTask task = collectService.getById(id);
+        if (task != null) {
+            task.setAlive(collectService.isAlive(id));
+        }
+        return progressHub.subscribe(id, task);
     }
 
     private String currentUsername() {

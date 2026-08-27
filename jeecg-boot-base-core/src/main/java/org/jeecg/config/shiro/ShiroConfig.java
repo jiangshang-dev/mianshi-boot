@@ -202,10 +202,14 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/api/study/**", "anon");
         filterChainDefinitionMap.put("/api/favorites", "anon");
         filterChainDefinitionMap.put("/api/favorites/**", "anon");
+        filterChainDefinitionMap.put("/api/inbox", "anon");
+        filterChainDefinitionMap.put("/api/inbox/**", "anon");
         // App 用户登录（自建 JWT，不走 Jeecg X-Access-Token）
         filterChainDefinitionMap.put("/user/auth/**", "anon");
         filterChainDefinitionMap.put("/user/profile", "anon");
         filterChainDefinitionMap.put("/user/profile/**", "anon");
+        filterChainDefinitionMap.put("/user/feedback", "anon");
+        filterChainDefinitionMap.put("/user/feedback/**", "anon");
 
         //错误路径排除
         filterChainDefinitionMap.put("/error", "anon");
@@ -264,6 +268,9 @@ public class ShiroConfig {
         // App 题目 AI：Flux SSE 走异步派发，不注册会在 reactor 线程丢 SecurityManager
         registration.addUrlPatterns("/api/ai/*");
         registration.addUrlPatterns("/api/ai/**");
+        // 智能采集进度 SSE
+        registration.addUrlPatterns("/mianshi/collect/progress/*");
+        registration.addUrlPatterns("/mianshi/collect/progress/**");
         //支持异步
         registration.setAsyncSupported(true);
         registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC);

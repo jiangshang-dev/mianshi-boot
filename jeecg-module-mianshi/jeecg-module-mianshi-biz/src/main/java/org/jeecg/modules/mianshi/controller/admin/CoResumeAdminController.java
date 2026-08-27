@@ -75,6 +75,7 @@ public class CoResumeAdminController extends JeecgController<CoResume, CoResumeS
         if (entity == null) {
             return Result.error("未找到对应数据");
         }
+        userLookupService.fillUsernames(java.util.List.of(entity));
         return Result.OK(entity);
     }
 

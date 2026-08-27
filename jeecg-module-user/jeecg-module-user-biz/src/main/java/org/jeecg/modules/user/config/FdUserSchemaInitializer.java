@@ -47,6 +47,8 @@ public class FdUserSchemaInitializer implements ApplicationRunner {
                   taste_preference varchar(128) DEFAULT NULL,
                   dietary_preference varchar(128) DEFAULT NULL,
                   notify_enabled int DEFAULT 1,
+                  ai_enabled int DEFAULT 1 COMMENT 'AI开关 1开 0关',
+                  ai_violate_count int DEFAULT 0 COMMENT 'AI违规提问次数',
                   activity_enabled int DEFAULT 1,
                   growth_value int DEFAULT 0,
                   points int DEFAULT 0,
@@ -110,6 +112,10 @@ public class FdUserSchemaInitializer implements ApplicationRunner {
                     "varchar(16) DEFAULT NULL COMMENT '注册端 harmony/ios/android'");
             ensureColumn(conn, stmt, "co_user", "client_source",
                     "varchar(16) DEFAULT NULL COMMENT '最近登录端 harmony/ios/android'");
+            ensureColumn(conn, stmt, "co_user", "ai_enabled",
+                    "int DEFAULT 1 COMMENT 'AI开关 1开 0关'");
+            ensureColumn(conn, stmt, "co_user", "ai_violate_count",
+                    "int DEFAULT 0 COMMENT 'AI违规提问次数'");
             log.info("App 用户表 co_user / co_user_auth / co_user_feedback 已就绪");
         } catch (Exception e) {
             log.error("初始化 App 用户表失败", e);

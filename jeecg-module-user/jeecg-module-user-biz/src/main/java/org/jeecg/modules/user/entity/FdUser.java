@@ -99,6 +99,14 @@ public class FdUser implements Serializable {
     @Schema(description = "消息通知 1开 0关")
     private Integer notifyEnabled;
 
+    /**AI 功能 1开 0关*/
+    @Schema(description = "AI功能 1开 0关")
+    private Integer aiEnabled;
+
+    /**AI 违规提问次数*/
+    @Schema(description = "AI违规提问次数")
+    private Integer aiViolateCount;
+
     /**参与活动 1开 0关*/
     @Schema(description = "参与活动 1开 0关")
     private Integer activityEnabled;

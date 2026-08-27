@@ -31,4 +31,4 @@ offer:
     accessKeyId: LTAI5tAMhyQ5M4ax36oedKcQ
     accessKeySecret: DqOLunL4Qt8bWSxhi2mEktfcUKacVG
     endpoint: "green-cip.cn-shanghai.aliyuncs.com"
-    max-violate-count: ${AI_MAX_VIOLATE_COUNT:4}
+    max-violate-count: ${AI_MAX_VIOLATE_COUNT:3}

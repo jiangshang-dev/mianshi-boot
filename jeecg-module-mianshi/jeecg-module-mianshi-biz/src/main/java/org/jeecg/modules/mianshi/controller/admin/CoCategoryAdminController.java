@@ -29,10 +29,11 @@ public class CoCategoryAdminController extends JeecgController<CoCategory, CoCat
 
     @Operation(summary = "题库分类-分页列表")
     @GetMapping("/list")
-    public Result<IPage<CoCategory>> list(CoCategory query,
-                                    @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
-                                    @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize,
-                                    HttpServletRequest req) {
+    public Result<IPage<CoCategory>> list(CoCategory query, @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
+                                    @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize, HttpServletRequest req) {
+        if (StringUtils.isNotBlank(query.getName()) && !query.getName().contains("*")) {
+            query.setName("*" + query.getName().trim() + "*");
+        }
         QueryWrapper<CoCategory> qw = QueryGenerator.initQueryWrapper(query, req.getParameterMap());
         IPage<CoCategory> page = service.page(new Page<>(pageNo, pageSize), qw);
         service.fillArticleCounts(page.getRecords());

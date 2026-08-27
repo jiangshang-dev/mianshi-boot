@@ -167,6 +167,8 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
             user.setNickname(System.currentTimeMillis()+"");
             user.setUsername(username);
             user.setStatus(1);
+            user.setAiEnabled(1);
+            user.setAiViolateCount(0);
             user.setCreateTime(System.currentTimeMillis());
             user.setUpdateTime(System.currentTimeMillis());
             setPlainPassword(user, DEFAULT_EMAIL_PASSWORD);
@@ -337,6 +339,8 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
         user.setStatus(1);
         user.setMemberStatus(0);
         user.setNotifyEnabled(1);
+        user.setAiEnabled(1);
+        user.setAiViolateCount(0);
         user.setActivityEnabled(1);
         user.setGrowthValue(0);
         user.setPoints(0);
@@ -778,6 +782,9 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
         }
         if (userInfoVO.getNotifyEnabled() == null) {
             userInfoVO.setNotifyEnabled(1);
+        }
+        if (userInfoVO.getAiEnabled() == null) {
+            userInfoVO.setAiEnabled(1);
         }
         if (userInfoVO.getActivityEnabled() == null) {
             userInfoVO.setActivityEnabled(1);

@@ -66,6 +66,18 @@ public final class CollectTextUtil {
         return PUNCT_RE.matcher(text).replaceAll("");
     }
 
+    public static boolean isRedirectNoise(String text) {
+        String t = StringUtils.defaultString(text);
+        if (t.length() < 12) {
+            return true;
+        }
+        String lower = t.toLowerCase(Locale.ROOT);
+        return lower.contains("does not redirect automatically")
+                || lower.contains("bing.com/ck/")
+                || lower.contains("please [click here]")
+                || (t.length() < 400 && lower.contains("click here") && lower.contains("http"));
+    }
+
     public static boolean looksLikeQuestion(String title) {
         String t = cleanTitle(title).replaceFirst("^面试官[：:]\\s*", "");
         if (t.length() < 6 || t.length() > 120) {
@@ -75,6 +87,11 @@ public final class CollectTextUtil {
             return false;
         }
         return QUESTION_HINT_RE.matcher(t).find() || t.endsWith("？") || t.endsWith("?");
+    }
+
+    public static boolean isUsableTitle(String title) {
+        String t = cleanTitle(title).replaceFirst("^面试官[：:]\\s*", "");
+        return t.length() >= 6 && t.length() <= 120 && !TUTORIAL_NOISE_RE.matcher(t).find();
     }
 
     public static boolean isInterviewArticle(String title) {
@@ -287,6 +304,11 @@ public final class CollectTextUtil {
 
     /** 一个 Markdown 文件就是一道题（开源题库常见写法）。 */
     public static CollectRawItem extractSingleQuestionFile(String md, String source, String sourceKey, String sourceUrl) {
+        return extractSingleQuestionFile(md, source, sourceKey, sourceUrl, true);
+    }
+
+    public static CollectRawItem extractSingleQuestionFile(String md, String source, String sourceKey, String sourceUrl,
+                                                           boolean requireQuestionHint) {
         String text = StringUtils.defaultString(md);
         Matcher matcher = H1_RE.matcher(text);
         String title = "";
@@ -298,7 +320,8 @@ public final class CollectTextUtil {
             title = cleanTitle(text.split("\n", 2)[0]);
             body = cleanMarkdown(text);
         }
-        if (!looksLikeQuestion(title) || body.length() < 40) {
+        boolean titleOk = requireQuestionHint ? looksLikeQuestion(title) : isUsableTitle(title);
+        if (!titleOk || body.length() < 40) {
             return null;
         }
         CollectRawItem item = new CollectRawItem();

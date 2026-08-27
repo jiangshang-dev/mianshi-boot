@@ -59,10 +59,15 @@ public class CoCategoryGroupAdminController extends JeecgController<CoCategoryGr
     @RequestMapping(value = "/edit", method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<String> edit(@RequestBody CoCategoryGroup entity) {
         CoCategoryGroup old = service.getById(entity.getId());
-        fillDefaults(entity, false);
-        assertNameUnique(entity.getName(), entity.getId());
+        if (old == null) {
+            return Result.error("未找到对应数据");
+        }
+        entity.setUpdateTime(new Date());
+        if (StringUtils.isNotBlank(entity.getName())) {
+            assertNameUnique(entity.getName(), entity.getId());
+        }
         service.updateById(entity);
-        if (old != null && !StringUtils.equals(old.getName(), entity.getName())) {
+        if (StringUtils.isNotBlank(entity.getName()) && !StringUtils.equals(old.getName(), entity.getName())) {
             service.renameAndCascade(old.getName(), entity.getName());
         }
         return Result.OK("编辑成功!");

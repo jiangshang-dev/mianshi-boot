@@ -135,6 +135,7 @@ LLM 配置见 `application-agentscope.yml`，密钥用环境变量 `LLM_API_KEY`
 | 文件 | 说明 |
 |------|------|
 | `db/mianshi/co_mianshi_init.sql` | 全量建表 + 种子数据（可手动执行） |
+| `db/mianshi/co_collect.sql` | 智能采集 `co_collect_task` + 知识库 `co_material`（仅脚本，应用不执行） |
 | `db/mianshi/co_mianshi_admin_menu.sql` | 管理后台菜单 + 授权 admin |
 | `jeecg-system-start/.../flyway/sql/mysql/V3.9.2_1__mianshi_init_db.sql` | Flyway 建表 |
 | `jeecg-system-start/.../flyway/sql/mysql/V3.9.2_2__mianshi_admin_menu.sql` | Flyway 菜单 |

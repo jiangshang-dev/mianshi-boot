@@ -74,6 +74,8 @@ public interface ThirdPartyLoginHandler {
         user.setPhone(loginDTO.getPhone());
         user.setEmail(loginDTO.getEmail());
         user.setStatus(1);
+        user.setAiEnabled(1);
+        user.setAiViolateCount(0);
         user.setCreateTime(System.currentTimeMillis());
         user.setUpdateTime(System.currentTimeMillis());
         return user;
