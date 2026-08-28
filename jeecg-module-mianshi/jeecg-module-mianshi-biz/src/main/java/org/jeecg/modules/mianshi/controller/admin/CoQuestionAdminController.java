@@ -147,6 +147,10 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
     private QueryWrapper<CoQuestion> buildQuery(CoQuestion query, HttpServletRequest req) {
         String group = query.getCategoryGroup();
         query.setCategoryGroup(null);
+
+        if (StringUtils.isNotBlank(query.getTitle()) && !query.getTitle().contains("*")) {
+            query.setTitle("*" + query.getTitle().trim() + "*");
+        }
         QueryWrapper<CoQuestion> qw = QueryGenerator.initQueryWrapper(query, req.getParameterMap());
         if (StringUtils.isNotBlank(group) && StringUtils.isBlank(query.getCategoryId())) {
             java.util.List<String> ids = categoryService.listIdsByGroup(group);

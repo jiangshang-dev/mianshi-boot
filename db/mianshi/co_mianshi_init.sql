@@ -76,6 +76,7 @@ CREATE TABLE `co_question` (
   `content` mediumtext COMMENT '标准答案/正文',
   `interview_answer` mediumtext COMMENT '面试推荐回答',
   `knowledge_points` varchar(1000) DEFAULT NULL COMMENT '知识点 JSON 数组',
+  `bilibili_urls` text DEFAULT NULL COMMENT 'B站视频链接 JSON 数组，可空',
   `view_count` int DEFAULT 0 COMMENT '浏览次数',
   `status` tinyint(1) DEFAULT 1 COMMENT '1发布 0下架',
   PRIMARY KEY (`id`),

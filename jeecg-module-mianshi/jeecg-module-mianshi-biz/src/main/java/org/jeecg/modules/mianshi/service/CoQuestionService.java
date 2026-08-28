@@ -134,6 +134,7 @@ public class CoQuestionService extends ServiceImpl<CoQuestionMapper, CoQuestion>
         vo.setAnswer(q.getContent());
         vo.setInterviewAnswer(q.getInterviewAnswer());
         vo.setKnowledgePoints(MianshiJsonUtil.parseStringList(q.getKnowledgePoints()));
+        vo.setBilibiliUrls(MianshiJsonUtil.parseStringList(q.getBilibiliUrls()));
         return vo;
     }
 }

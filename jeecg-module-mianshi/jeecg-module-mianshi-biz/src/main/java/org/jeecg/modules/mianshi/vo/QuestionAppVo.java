@@ -17,4 +17,5 @@ public class QuestionAppVo {
     private String answer;
     private String interviewAnswer;
     private List<String> knowledgePoints;
+    private List<String> bilibiliUrls;
 }

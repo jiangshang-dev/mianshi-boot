@@ -50,6 +50,8 @@ public class CoQuestion implements Serializable {
     private String interviewAnswer;
     @Excel(name = "知识点", width = 24)
     private String knowledgePoints;
+    @Excel(name = "B站视频", width = 40)
+    private String bilibiliUrls;
     @Excel(name = "浏览", width = 8)
     private Integer viewCount;
     @Excel(name = "状态", width = 8)
