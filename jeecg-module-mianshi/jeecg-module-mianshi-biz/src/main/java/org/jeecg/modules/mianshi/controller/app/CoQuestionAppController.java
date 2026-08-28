@@ -1,5 +1,6 @@
 package org.jeecg.modules.mianshi.controller.app;
 
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.api.vo.Result;
@@ -25,6 +26,7 @@ public class CoQuestionAppController {
         return Result.OK(questionService.listHot(limit));
     }
 
+    @Operation(summary = "App首页全局搜索题目")
     @GetMapping("/search")
     public Result<List<QuestionAppVo>> search(@RequestParam("q") String q) {
         return Result.OK(questionService.search(q));
