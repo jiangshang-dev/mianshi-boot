@@ -37,6 +37,10 @@ public class CoAppUser implements Serializable {
     private Integer aiEnabled;
     @Excel(name = "AI违规次数", width = 12)
     private Integer aiViolateCount;
+    @Excel(name = "评论开关", width = 10)
+    private Integer commentEnabled;
+    @Excel(name = "评论违规次数", width = 12)
+    private Integer commentViolateCount;
     @Excel(name = "创建时间", width = 20)
     private Long createTime;
     private Long updateTime;

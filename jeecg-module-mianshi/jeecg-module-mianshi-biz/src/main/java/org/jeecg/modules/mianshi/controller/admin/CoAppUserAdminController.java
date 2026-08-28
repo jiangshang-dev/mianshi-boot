@@ -45,6 +45,12 @@ public class CoAppUserAdminController extends JeecgController<CoAppUser, CoAppUs
         if (entity.getAiViolateCount() == null) {
             entity.setAiViolateCount(0);
         }
+        if (entity.getCommentEnabled() == null) {
+            entity.setCommentEnabled(1);
+        }
+        if (entity.getCommentViolateCount() == null) {
+            entity.setCommentViolateCount(0);
+        }
         service.save(entity);
         return Result.OK("添加成功!");
     }
@@ -55,6 +61,9 @@ public class CoAppUserAdminController extends JeecgController<CoAppUser, CoAppUs
     public Result<String> edit(@RequestBody CoAppUser entity) {
         if (entity.getAiEnabled() != null && entity.getAiEnabled() == 1) {
             entity.setAiViolateCount(0);
+        }
+        if (entity.getCommentEnabled() != null && entity.getCommentEnabled() == 1) {
+            entity.setCommentViolateCount(0);
         }
         service.updateById(entity);
         return Result.OK("编辑成功!");

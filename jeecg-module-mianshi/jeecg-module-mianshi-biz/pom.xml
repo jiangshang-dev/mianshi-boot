@@ -70,5 +70,11 @@
             <artifactId>agentscope-harness</artifactId>
             <version>${agentscope.version}</version>
         </dependency>
+
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-ai-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
     </dependencies>
 </project>
