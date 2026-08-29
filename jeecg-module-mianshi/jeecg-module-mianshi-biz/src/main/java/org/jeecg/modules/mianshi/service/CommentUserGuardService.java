@@ -2,7 +2,7 @@ package org.jeecg.modules.mianshi.service;
 
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
-import org.jeecg.modules.ai.config.AliyunGreenProperties;
+import org.jeecg.config.AliyunGreenProperties;
 import org.jeecg.modules.mianshi.mapper.CoCommentUserGuardMapper;
 import org.springframework.stereotype.Service;
 

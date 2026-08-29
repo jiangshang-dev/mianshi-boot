@@ -3,7 +3,7 @@ package org.jeecg.modules.ai.service;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.modules.ai.api.dto.AiChatChunk;
-import org.jeecg.modules.ai.config.AliyunGreenProperties;
+import org.jeecg.config.AliyunGreenProperties;
 import org.jeecg.modules.ai.mapper.CoAiUserGuardMapper;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;

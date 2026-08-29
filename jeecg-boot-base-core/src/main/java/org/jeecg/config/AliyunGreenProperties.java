@@ -1,4 +1,4 @@
-package org.jeecg.modules.ai.config;
+package org.jeecg.config;
 
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;

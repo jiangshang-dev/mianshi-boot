@@ -75,16 +75,7 @@
             <version>${agentscope.version}</version>
         </dependency>
 
-        <dependency>
-            <groupId>com.aliyun</groupId>
-            <artifactId>green20220302</artifactId>
-            <version>2.2.11</version>
-        </dependency>
-        <dependency>
-            <groupId>com.aliyun</groupId>
-            <artifactId>tea-openapi</artifactId>
-            <version>0.3.6</version>
-        </dependency>
+
     </dependencies>
 
 </project>

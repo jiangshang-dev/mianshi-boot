@@ -1,4 +1,4 @@
-package org.jeecg.modules.ai.moderation;
+package org.jeecg.modules.base.moderation;
 
 public interface IContentModerationService {
 

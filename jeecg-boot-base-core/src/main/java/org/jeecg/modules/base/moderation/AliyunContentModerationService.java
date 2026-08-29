@@ -1,4 +1,4 @@
-package org.jeecg.modules.ai.moderation;
+package org.jeecg.modules.base.moderation;
 
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
@@ -11,7 +11,7 @@ import com.aliyun.teaopenapi.models.Config;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.jeecg.common.util.oConvertUtils;
-import org.jeecg.modules.ai.config.AliyunGreenProperties;
+import org.jeecg.config.AliyunGreenProperties;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
@@ -26,8 +26,7 @@ public class AliyunContentModerationService implements IContentModerationService
 
     @Override
     public ModerationResult moderate(String content) {
-        if (!properties.isEnabled()
-                || oConvertUtils.isEmpty(properties.getAccessKeyId())
+        if (!properties.isEnabled() || oConvertUtils.isEmpty(properties.getAccessKeyId())
                 || oConvertUtils.isEmpty(properties.getAccessKeySecret())) {
             log.debug("阿里云内容审核未启用或未配置密钥，默认通过");
             return ModerationResult.pass();
