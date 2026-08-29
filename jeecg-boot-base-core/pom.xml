@@ -400,7 +400,7 @@
 				</exclusion>
 			</exclusions>
         </dependency>
-		<!-- 阿里云智能体 -->
+		<!-- 阿里云内容审核 -->
 		<dependency>
 			<groupId>com.aliyun</groupId>
 			<artifactId>green20220302</artifactId>
