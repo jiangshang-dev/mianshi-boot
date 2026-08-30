@@ -3,6 +3,7 @@ package org.jeecg.modules.user.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.modules.user.dto.EmailLoginDTO;
@@ -123,10 +124,10 @@ public class UserLoginController {
      */
     @Operation(summary = "华为账号一键登录")
     @PostMapping("/huaweiLogin")
-    public Result<LoginResultVO> huaweiLogin(@Validated @RequestBody HuaweiLoginDTO loginDTO) {
+    public Result<LoginResultVO> huaweiLogin(@Validated @RequestBody HuaweiLoginDTO loginDTO, HttpServletRequest request) {
         log.info("华为账号登录请求");
         try {
-            LoginResultVO result = userService.huaweiLogin(loginDTO);
+            LoginResultVO result = userService.huaweiLogin(loginDTO, request);
             return Result.ok(result);
         } catch (Exception e) {
             log.error("华为账号登录失败", e);
@@ -140,12 +141,12 @@ public class UserLoginController {
      */
     @Operation(summary = "第三方登录")
     @PostMapping("/thirdPartyLogin")
-    public Result<LoginResultVO> thirdPartyLogin(@Validated @RequestBody ThirdPartyLoginDTO loginDTO) {
+    public Result<LoginResultVO> thirdPartyLogin(@Validated @RequestBody ThirdPartyLoginDTO loginDTO, HttpServletRequest request) {
         log.info("第三方登录请求, identityType: {}, identifier: {}", 
                 loginDTO.getIdentityType(), loginDTO.getIdentifier());
         
         try {
-            LoginResultVO result = userService.thirdPartyLogin(loginDTO);
+            LoginResultVO result = userService.thirdPartyLogin(loginDTO, request);
             return Result.ok(result);
         } catch (Exception e) {
             log.error("第三方登录失败", e);

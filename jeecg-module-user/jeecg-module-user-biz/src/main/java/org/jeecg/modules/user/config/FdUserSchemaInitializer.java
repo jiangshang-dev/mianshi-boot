@@ -120,6 +120,10 @@ public class FdUserSchemaInitializer implements ApplicationRunner {
                     "int DEFAULT 1 COMMENT '评论开关 1开 0关'");
             ensureColumn(conn, stmt, "co_user", "comment_violate_count",
                     "int DEFAULT 0 COMMENT '评论违规次数'");
+            ensureColumn(conn, stmt, "co_user", "ip_address",
+                    "varchar(64) DEFAULT NULL COMMENT '最近登录IP'");
+            ensureColumn(conn, stmt, "co_user", "login_device",
+                    "varchar(64) DEFAULT NULL COMMENT '最近登录设备型号'");
             log.info("App 用户表 co_user / co_user_auth / co_user_feedback 已就绪");
         } catch (Exception e) {
             log.error("初始化 App 用户表失败", e);

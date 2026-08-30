@@ -35,6 +35,10 @@ public class CoAiChatSession implements Serializable {
     @Excel(name = "题目标题", width = 40)
     private String questionTitle;
     private String airagAppId;
+    @Excel(name = "登录IP", width = 16)
+    private String ipAddress;
+    @Excel(name = "登录设备", width = 20)
+    private String userDevice;
     /** 用户昵称，仅查询展示 */
     @TableField(exist = false)
     private String username;

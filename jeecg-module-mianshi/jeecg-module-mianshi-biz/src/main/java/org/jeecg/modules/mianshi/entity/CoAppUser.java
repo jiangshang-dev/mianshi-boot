@@ -31,6 +31,10 @@ public class CoAppUser implements Serializable {
     private String registerSource;
     @Excel(name = "最近登录端", width = 12)
     private String clientSource;
+    @Excel(name = "登录设备", width = 20)
+    private String loginDevice;
+    @Excel(name = "登录IP", width = 16)
+    private String ipAddress;
     @Excel(name = "状态", width = 10)
     private Integer status;
     @Excel(name = "AI开关", width = 10)

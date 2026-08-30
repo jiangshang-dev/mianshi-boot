@@ -36,4 +36,7 @@ public class ThirdPartyLoginDTO {
 
     @Schema(description = "登录端：harmony / ios / android")
     private String clientSource;
+
+    @Schema(description = "登录设备型号，如 HUAWEI Mate 60")
+    private String loginDevice;
 }

@@ -66,6 +66,8 @@ public class CoAiHistoryService {
             vo.setId(row.getId());
             vo.setRole(row.getRole());
             vo.setContent(row.getContent());
+            vo.setIpAddress(row.getIpAddress());
+            vo.setUserDevice(row.getUserDevice());
             vo.setCreateTime(row.getCreateTime());
             list.add(vo);
         }

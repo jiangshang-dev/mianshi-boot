@@ -2,10 +2,12 @@ package org.jeecg.modules.user.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.jeecg.common.constant.CommonConstant;
 import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.system.util.JwtUtil;
+import org.jeecg.common.util.IpUtils;
 import org.jeecg.common.util.PasswordUtil;
 import org.jeecg.common.util.oConvertUtils;
 import org.jeecg.modules.user.dto.ChangePasswordDTO;
@@ -78,7 +80,7 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public LoginResultVO thirdPartyLogin(ThirdPartyLoginDTO loginDTO) {
+    public LoginResultVO thirdPartyLogin(ThirdPartyLoginDTO loginDTO, HttpServletRequest request) {
         String identityType = loginDTO.getIdentityType();
         
         // 1. 获取对应登录渠道的处理器
@@ -93,8 +95,7 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
         }
 
         // 3. 查询是否已存在该授权记录
-        FdUserAuth existingAuth = userAuthService.getByIdentityTypeAndIdentifier(
-                identityType, loginDTO.getIdentifier());
+        FdUserAuth existingAuth = userAuthService.getByIdentityTypeAndIdentifier(identityType, loginDTO.getIdentifier());
 
         FdUser user;
         boolean isNewUser = false;
@@ -106,6 +107,8 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
                 throw new JeecgBootException("用户不存在");
             }
             assertAccountActive(user);
+            user.setIpAddress(IpUtils.getIpAddr(request));
+            applyLoginDevice(user, loginDTO.getLoginDevice());
             // 更新授权信息
             existingAuth.setCredential(loginDTO.getCredential());
             existingAuth.setNickname(loginDTO.getNickname());
@@ -121,8 +124,9 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
             ThirdPartyLoginHandler.ThirdPartyUserInfo thirdPartyUserInfo = handler.getUserInfo(loginDTO);
             
             // 创建新用户
-            user = handler.buildNewUser(loginDTO, thirdPartyUserInfo);
+            user = handler.buildNewUser(loginDTO, thirdPartyUserInfo, request);
             applyClientSource(user, loginDTO.getClientSource(), true);
+            applyLoginDevice(user, loginDTO.getLoginDevice());
             this.save(user);
 
             // 创建授权记录
@@ -135,8 +139,7 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
         String refreshToken = generateRefreshToken(user);
 
         // 6. 构建返回结果
-        return LoginResultVO.builder()
-                .token(token)
+        return LoginResultVO.builder().token(token)
                 .refreshToken(refreshToken)
                 .userInfo(convertToUserInfoVO(user))
                 .isNewUser(isNewUser)
@@ -236,7 +239,7 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public LoginResultVO huaweiLogin(HuaweiLoginDTO loginDTO) {
+    public LoginResultVO huaweiLogin(HuaweiLoginDTO loginDTO, HttpServletRequest request) {
         if (loginDTO == null) {
             throw new JeecgBootException("登录参数不能为空");
         }
@@ -298,7 +301,8 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
         thirdPartyLoginDTO.setAvatar(avatar);
         thirdPartyLoginDTO.setPhone(loginDTO.getPhone());
         thirdPartyLoginDTO.setClientSource(loginDTO.getClientSource());
-        return thirdPartyLogin(thirdPartyLoginDTO);
+        thirdPartyLoginDTO.setLoginDevice(loginDTO.getLoginDevice());
+        return thirdPartyLogin(thirdPartyLoginDTO, request);
     }
 
     @Override
@@ -749,6 +753,24 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
             user.setAvatar(loginDTO.getAvatar());
         }
         user.setUpdateTime(System.currentTimeMillis());
+    }
+
+    private void applyLoginDevice(FdUser user, String raw) {
+        String device = normalizeLoginDevice(raw);
+        if (oConvertUtils.isNotEmpty(device)) {
+            user.setLoginDevice(device);
+        }
+    }
+
+    private String normalizeLoginDevice(String raw) {
+        if (oConvertUtils.isEmpty(raw)) {
+            return "";
+        }
+        String device = raw.trim().replaceAll("[\\r\\n\\t]", " ");
+        if (device.length() > 64) {
+            device = device.substring(0, 64);
+        }
+        return device;
     }
 
     private void applyClientSource(FdUser user, String raw, boolean isNewUser) {

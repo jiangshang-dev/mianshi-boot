@@ -24,4 +24,6 @@ public class AiInterviewRequest {
     /** start=开场；chat=候选人作答；finish=结束并出报告 */
     private String action;
     private String message;
+    /** 登录设备型号，如 HUAWEI Mate 60；也可走请求头 X-Login-Device */
+    private String userDevice;
 }

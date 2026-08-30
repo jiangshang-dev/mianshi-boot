@@ -1,5 +1,7 @@
 package org.jeecg.modules.user.handler;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.jeecg.common.util.IpUtils;
 import org.jeecg.common.util.PasswordUtil;
 import org.jeecg.common.util.oConvertUtils;
 import org.jeecg.modules.user.dto.ThirdPartyLoginDTO;
@@ -62,7 +64,7 @@ public interface ThirdPartyLoginHandler {
      * @param userInfo 第三方用户信息
      * @return 用户信息
      */
-    default FdUser buildNewUser(ThirdPartyLoginDTO loginDTO, ThirdPartyUserInfo userInfo) {
+    default FdUser buildNewUser(ThirdPartyLoginDTO loginDTO, ThirdPartyUserInfo userInfo, HttpServletRequest request) {
         String username = "user_" + System.currentTimeMillis();
         String salt = oConvertUtils.randomGen(8);
         FdUser user = new FdUser();
@@ -78,6 +80,7 @@ public interface ThirdPartyLoginHandler {
         user.setAiViolateCount(0);
         user.setCreateTime(System.currentTimeMillis());
         user.setUpdateTime(System.currentTimeMillis());
+        user.setIpAddress(IpUtils.getIpAddr(request));
         return user;
     }
 

@@ -1,6 +1,7 @@
 package org.jeecg.modules.user.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.jeecg.modules.user.dto.ChangePasswordDTO;
 import org.jeecg.modules.user.dto.EmailLoginDTO;
 import org.jeecg.modules.user.dto.HuaweiLoginDTO;
@@ -27,7 +28,7 @@ public interface IFdUserService extends IService<FdUser> {
      * @param loginDTO 登录信息
      * @return 登录结果
      */
-    LoginResultVO thirdPartyLogin(ThirdPartyLoginDTO loginDTO);
+    LoginResultVO thirdPartyLogin(ThirdPartyLoginDTO loginDTO, HttpServletRequest request);
 
     /**
      * 邮箱验证码登录
@@ -46,7 +47,7 @@ public interface IFdUserService extends IService<FdUser> {
     /**
      * 华为账号一键登录
      */
-    LoginResultVO huaweiLogin(HuaweiLoginDTO loginDTO);
+    LoginResultVO huaweiLogin(HuaweiLoginDTO loginDTO, HttpServletRequest request);
 
     /**
      * 根据ID获取用户信息

@@ -1,5 +1,6 @@
 package org.jeecg.modules.ai.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.jeecg.modules.ai.api.dto.AiChatChunk;
@@ -26,15 +27,17 @@ public class AiChatController {
     private final AiInterviewService aiInterviewService;
 
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<AiChatChunk> chat(@RequestBody AiChatRequest request, HttpServletResponse response) {
+    public Flux<AiChatChunk> chat(@RequestBody AiChatRequest request, HttpServletRequest httpRequest,
+                                 HttpServletResponse response) {
         prepareSse(response);
-        return aiChatService.streamChat(request);
+        return aiChatService.streamChat(request, httpRequest);
     }
 
     @PostMapping(value = "/interview", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<AiChatChunk> interview(@RequestBody AiInterviewRequest request, HttpServletResponse response) {
+    public Flux<AiChatChunk> interview(@RequestBody AiInterviewRequest request, HttpServletRequest httpRequest,
+                                      HttpServletResponse response) {
         prepareSse(response);
-        return aiInterviewService.streamInterview(request);
+        return aiInterviewService.streamInterview(request, httpRequest);
     }
 
     private static void prepareSse(HttpServletResponse response) {

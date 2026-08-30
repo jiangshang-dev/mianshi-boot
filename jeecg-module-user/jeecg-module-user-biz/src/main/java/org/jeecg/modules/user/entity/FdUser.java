@@ -155,6 +155,14 @@ public class FdUser implements Serializable {
     @Schema(description = "账号状态 (1:正常, 0:禁用, -1:已注销)")
     private Integer status;
 
+    /**登录IP地址*/
+    @Schema(description = "登录IP地址")
+    private String ipAddress;
+
+    /**登录设备*/
+    @Schema(description = "登录设备")
+    private String loginDevice;
+
     /**创建用户*/
     @Schema(description = "创建用户")
     private Integer createUser;

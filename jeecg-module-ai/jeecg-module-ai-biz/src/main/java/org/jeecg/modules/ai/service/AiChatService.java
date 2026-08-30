@@ -8,6 +8,7 @@ import io.agentscope.core.model.OpenAIChatModel;
 import io.agentscope.core.state.AgentStateStore;
 import io.agentscope.core.tool.Toolkit;
 import io.agentscope.harness.agent.HarnessAgent;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.modules.ai.api.IQuestionContextProvider;
@@ -19,6 +20,7 @@ import org.jeecg.modules.ai.entity.CoAiChatMessage;
 import org.jeecg.modules.ai.entity.CoAiChatSession;
 import org.jeecg.modules.ai.mapper.CoAiChatMessageMapper;
 import org.jeecg.modules.ai.mapper.CoAiChatSessionMapper;
+import org.jeecg.modules.ai.util.ClientDeviceUtil;
 import org.jeecg.modules.base.moderation.AliyunContentModerationService;
 import org.jeecg.modules.base.moderation.ModerationResult;
 import org.springframework.beans.factory.ObjectProvider;
@@ -76,7 +78,7 @@ public class AiChatService {
         }
     }
 
-    public Flux<AiChatChunk> streamChat(AiChatRequest request) {
+    public Flux<AiChatChunk> streamChat(AiChatRequest request, HttpServletRequest httpRequest) {
         if (request == null || !StringUtils.isNotBlank(request.getMessage())) {
             return Flux.just(AiChatChunk.error(null, "message 不能为空", "", "", System.currentTimeMillis()));
         }
@@ -86,13 +88,15 @@ public class AiChatService {
         if (StringUtils.isBlank(request.getUserId())) {
             return Flux.just(AiChatChunk.error(null, "请先登录后再使用 AI", "", "", System.currentTimeMillis()));
         }
+        String ip = ClientDeviceUtil.ip(httpRequest);
+        String device = resolveDevice(httpRequest, request.getUserDevice(), request.getUserId());
         if (!userGuardService.isEnabled(request.getUserId())) {
             String hint = userGuardService.disabledMessage();
             IQuestionContextProvider.QuestionContext question = resolveQuestion(request.getQuestionId());
             String title = StringUtils.defaultIfBlank(request.getTitle(),
                     question != null ? question.title() : "面试题");
-            CoAiChatSession session = resolveSession(request, title);
-            persistRejectedQuietly(session.getId(), request.getMessage(), hint);
+            CoAiChatSession session = resolveSession(request, title, ip, device);
+            persistRejectedQuietly(session.getId(), request.getMessage(), hint, ip, device);
             return userGuardService.error(session.getId(), hint);
         }
 
@@ -100,18 +104,16 @@ public class AiChatService {
         if (moderate.isReject()) {
             String hint = userGuardService.onRejected(request.getUserId(), "与本题问题无关，请换个问题");
             IQuestionContextProvider.QuestionContext question = resolveQuestion(request.getQuestionId());
-            String title = StringUtils.defaultIfBlank(request.getTitle(),
-                    question != null ? question.title() : "面试题");
-            CoAiChatSession session = resolveSession(request, title);
-            persistRejectedQuietly(session.getId(), request.getMessage(), hint);
+            String title = StringUtils.defaultIfBlank(request.getTitle(), question != null ? question.title() : "面试题");
+            CoAiChatSession session = resolveSession(request, title, ip, device);
+            persistRejectedQuietly(session.getId(), request.getMessage(), hint, ip, device);
             return userGuardService.error(session.getId(), hint);
         }
 
         IQuestionContextProvider.QuestionContext question = resolveQuestion(request.getQuestionId());
-        String title = StringUtils.defaultIfBlank(request.getTitle(),
-                question != null ? question.title() : "面试题");
-        CoAiChatSession session = resolveSession(request, title);
-        saveMessage(session.getId(), "user", request.getMessage());
+        String title = StringUtils.defaultIfBlank(request.getTitle(), question != null ? question.title() : "面试题");
+        CoAiChatSession session = resolveSession(request, title, ip, device);
+        saveMessage(session.getId(), "user", request.getMessage(), ip, device);
 
         String sys = promptLoader.load(properties.getSysPrompt());
         Msg userMsg = Msg.builder()
@@ -146,14 +148,14 @@ public class AiChatService {
                 )
                 .concatWith(Mono.fromSupplier(() -> {
                     String markdown = acc.toString().trim();
-                    persistAssistantQuietly(sessionId, markdown);
+                    persistAssistantQuietly(sessionId, markdown, ip, device);
                     return AiChatChunk.done(sessionId, markdown, preview.toString().trim(), createdAt);
                 }))
                 .timeout(Duration.ofSeconds(Math.max(30, properties.getTimeoutSeconds())))
                 .onErrorResume(e -> {
                     log.error("题目 AI 流式失败, sessionId={}", sessionId, e);
                     String markdown = acc.toString().trim();
-                    persistAssistantQuietly(sessionId, markdown);
+                    persistAssistantQuietly(sessionId, markdown, ip, device);
                     String msg = e.getMessage() == null ? "AI 生成失败" : e.getMessage();
                     return Flux.just(AiChatChunk.error(sessionId, msg, markdown, preview.toString().trim(), createdAt));
                 });
@@ -218,11 +220,12 @@ public class AiChatService {
         }
     }
 
-    private CoAiChatSession resolveSession(AiChatRequest request, String title) {
+    private CoAiChatSession resolveSession(AiChatRequest request, String title, String ip, String device) {
         if (StringUtils.isNotBlank(request.getSessionId())) {
             CoAiChatSession existing = sessionMapper.selectById(request.getSessionId());
             if (existing != null) {
                 existing.setUpdateTime(new Date());
+                applyClientTrace(existing, ip, device);
                 sessionMapper.updateById(existing);
                 return existing;
             }
@@ -233,33 +236,60 @@ public class AiChatService {
         session.setQuestionTitle(title);
         session.setCreateTime(new Date());
         session.setUpdateTime(new Date());
+        applyClientTrace(session, ip, device);
         sessionMapper.insert(session);
         return session;
     }
 
-    private void saveMessage(String sessionId, String role, String content) {
+    private String resolveDevice(HttpServletRequest httpRequest, String fromBody, String userId) {
+        String device = ClientDeviceUtil.device(httpRequest, fromBody);
+        if (StringUtils.isNotBlank(device)) {
+            return device;
+        }
+        if (StringUtils.isBlank(userId)) {
+            return "";
+        }
+        return ClientDeviceUtil.normalize(sessionMapper.findLoginDevice(userId));
+    }
+
+    private void applyClientTrace(CoAiChatSession session, String ip, String device) {
+        if (StringUtils.isNotBlank(ip)) {
+            session.setIpAddress(ip);
+        }
+        if (StringUtils.isNotBlank(device)) {
+            session.setUserDevice(device);
+        }
+    }
+
+    private void saveMessage(String sessionId, String role, String content, String ip, String device) {
         CoAiChatMessage msg = new CoAiChatMessage();
         msg.setSessionId(sessionId);
         msg.setRole(role);
         msg.setContent(StringUtils.defaultString(content));
         msg.setCreateTime(new Date());
         msg.setUpdateTime(new Date());
+        if (StringUtils.isNotBlank(ip)) {
+            msg.setIpAddress(ip);
+        }
+        if (StringUtils.isNotBlank(device)) {
+            msg.setUserDevice(device);
+        }
         messageMapper.insert(msg);
     }
 
     /** 流式线程没有 Shiro Subject，写库失败不能把已经推出去的 token 打断 */
-    private void persistAssistantQuietly(String sessionId, String markdown) {
+    private void persistAssistantQuietly(String sessionId, String markdown, String ip, String device) {
         try {
-            saveMessage(sessionId, "assistant", markdown);
+            saveMessage(sessionId, "assistant", markdown, ip, device);
         } catch (Exception e) {
             log.warn("保存 AI 回复失败, sessionId={}", sessionId, e);
         }
     }
 
-    private void persistRejectedQuietly(String sessionId, String userText, String hint) {
+    private void persistRejectedQuietly(String sessionId, String userText, String hint, String ip, String device) {
         try {
-            saveMessage(sessionId, "user", userText);
-            saveMessage(sessionId, "assistant", hint);
+            saveMessage(sessionId, "user", userText, ip, device);
+            saveMessage(sessionId, "assistant", hint, ip, device);
         } catch (Exception e) {
             log.warn("保存违规问答失败, sessionId={}", sessionId, e);
         }

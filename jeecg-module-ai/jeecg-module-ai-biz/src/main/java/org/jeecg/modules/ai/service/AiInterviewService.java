@@ -8,6 +8,7 @@ import io.agentscope.core.model.OpenAIChatModel;
 import io.agentscope.core.state.AgentStateStore;
 import io.agentscope.core.tool.Toolkit;
 import io.agentscope.harness.agent.HarnessAgent;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.modules.ai.api.IResumeContextProvider;
@@ -19,6 +20,7 @@ import org.jeecg.modules.ai.entity.CoAiChatMessage;
 import org.jeecg.modules.ai.entity.CoAiChatSession;
 import org.jeecg.modules.ai.mapper.CoAiChatMessageMapper;
 import org.jeecg.modules.ai.mapper.CoAiChatSessionMapper;
+import org.jeecg.modules.ai.util.ClientDeviceUtil;
 import org.jeecg.modules.base.moderation.AliyunContentModerationService;
 import org.jeecg.modules.base.moderation.ModerationResult;
 import org.springframework.beans.factory.ObjectProvider;
@@ -78,7 +80,7 @@ public class AiInterviewService {
         }
     }
 
-    public Flux<AiChatChunk> streamInterview(AiInterviewRequest request) {
+    public Flux<AiChatChunk> streamInterview(AiInterviewRequest request, HttpServletRequest httpRequest) {
         if (request == null) {
             return Flux.just(AiChatChunk.error(null, "请求不能为空", "", "", System.currentTimeMillis()));
         }
@@ -88,13 +90,15 @@ public class AiInterviewService {
         if (StringUtils.isBlank(request.getUserId())) {
             return Flux.just(AiChatChunk.error(null, "请先登录后再使用 AI 面试", "", "", System.currentTimeMillis()));
         }
+        String ip = ClientDeviceUtil.ip(httpRequest);
+        String device = resolveDevice(httpRequest, request.getUserDevice(), request.getUserId());
         if (!userGuardService.isEnabled(request.getUserId())) {
             String hint = userGuardService.disabledMessage();
             String title = buildTitle(request);
-            CoAiChatSession session = resolveSession(request, title);
+            CoAiChatSession session = resolveSession(request, title, ip, device);
             String action = StringUtils.defaultIfBlank(request.getAction(),
                     StringUtils.isBlank(request.getMessage()) ? "start" : "chat");
-            persistRejectedQuietly(session.getId(), persistUserText(action, request.getMessage()), hint);
+            persistRejectedQuietly(session.getId(), persistUserText(action, request.getMessage()), hint, ip, device);
             return userGuardService.error(session.getId(), hint);
         }
 
@@ -103,8 +107,8 @@ public class AiInterviewService {
             if (moderate.isReject()) {
                 String hint = userGuardService.onRejected(request.getUserId(), "与面试问题无关，请换个问题");
                 String title = buildTitle(request);
-                CoAiChatSession session = resolveSession(request, title);
-                persistRejectedQuietly(session.getId(), request.getMessage(), hint);
+                CoAiChatSession session = resolveSession(request, title, ip, device);
+                persistRejectedQuietly(session.getId(), request.getMessage(), hint, ip, device);
                 return userGuardService.error(session.getId(), hint);
             }
         }
@@ -118,9 +122,9 @@ public class AiInterviewService {
         fillGlobalResume(request);
 
         String title = buildTitle(request);
-        CoAiChatSession session = resolveSession(request, title);
+        CoAiChatSession session = resolveSession(request, title, ip, device);
         String persistUser = persistUserText(action, request.getMessage());
-        saveMessage(session.getId(), "user", persistUser);
+        saveMessage(session.getId(), "user", persistUser, ip, device);
 
         String sys = promptLoader.load(properties.getInterviewSysPrompt());
         Msg userMsg = Msg.builder()
@@ -155,14 +159,14 @@ public class AiInterviewService {
                 )
                 .concatWith(Mono.fromSupplier(() -> {
                     String markdown = acc.toString().trim();
-                    persistAssistantQuietly(sessionId, markdown);
+                    persistAssistantQuietly(sessionId, markdown, ip, device);
                     return AiChatChunk.done(sessionId, markdown, preview.toString().trim(), createdAt);
                 }))
                 .timeout(Duration.ofSeconds(Math.max(30, properties.getTimeoutSeconds())))
                 .onErrorResume(e -> {
                     log.error("模拟面试 AI 流式失败, sessionId={}", sessionId, e);
                     String markdown = acc.toString().trim();
-                    persistAssistantQuietly(sessionId, markdown);
+                    persistAssistantQuietly(sessionId, markdown, ip, device);
                     String msg = e.getMessage() == null ? "AI 生成失败" : e.getMessage();
                     return Flux.just(AiChatChunk.error(sessionId, msg, markdown, preview.toString().trim(), createdAt));
                 });
@@ -237,11 +241,12 @@ public class AiInterviewService {
                 .build();
     }
 
-    private CoAiChatSession resolveSession(AiInterviewRequest request, String title) {
+    private CoAiChatSession resolveSession(AiInterviewRequest request, String title, String ip, String device) {
         if (StringUtils.isNotBlank(request.getSessionId())) {
             CoAiChatSession existing = sessionMapper.selectById(request.getSessionId());
             if (existing != null) {
                 existing.setUpdateTime(new Date());
+                applyClientTrace(existing, ip, device);
                 sessionMapper.updateById(existing);
                 return existing;
             }
@@ -252,32 +257,59 @@ public class AiInterviewService {
         session.setQuestionTitle(title);
         session.setCreateTime(new Date());
         session.setUpdateTime(new Date());
+        applyClientTrace(session, ip, device);
         sessionMapper.insert(session);
         return session;
     }
 
-    private void saveMessage(String sessionId, String role, String content) {
+    private String resolveDevice(HttpServletRequest httpRequest, String fromBody, String userId) {
+        String device = ClientDeviceUtil.device(httpRequest, fromBody);
+        if (StringUtils.isNotBlank(device)) {
+            return device;
+        }
+        if (StringUtils.isBlank(userId)) {
+            return "";
+        }
+        return ClientDeviceUtil.normalize(sessionMapper.findLoginDevice(userId));
+    }
+
+    private void applyClientTrace(CoAiChatSession session, String ip, String device) {
+        if (StringUtils.isNotBlank(ip)) {
+            session.setIpAddress(ip);
+        }
+        if (StringUtils.isNotBlank(device)) {
+            session.setUserDevice(device);
+        }
+    }
+
+    private void saveMessage(String sessionId, String role, String content, String ip, String device) {
         CoAiChatMessage msg = new CoAiChatMessage();
         msg.setSessionId(sessionId);
         msg.setRole(role);
         msg.setContent(StringUtils.defaultString(content));
         msg.setCreateTime(new Date());
         msg.setUpdateTime(new Date());
+        if (StringUtils.isNotBlank(ip)) {
+            msg.setIpAddress(ip);
+        }
+        if (StringUtils.isNotBlank(device)) {
+            msg.setUserDevice(device);
+        }
         messageMapper.insert(msg);
     }
 
-    private void persistAssistantQuietly(String sessionId, String markdown) {
+    private void persistAssistantQuietly(String sessionId, String markdown, String ip, String device) {
         try {
-            saveMessage(sessionId, "assistant", markdown);
+            saveMessage(sessionId, "assistant", markdown, ip, device);
         } catch (Exception e) {
             log.warn("保存模拟面试回复失败, sessionId={}", sessionId, e);
         }
     }
 
-    private void persistRejectedQuietly(String sessionId, String userText, String hint) {
+    private void persistRejectedQuietly(String sessionId, String userText, String hint, String ip, String device) {
         try {
-            saveMessage(sessionId, "user", userText);
-            saveMessage(sessionId, "assistant", hint);
+            saveMessage(sessionId, "user", userText, ip, device);
+            saveMessage(sessionId, "assistant", hint, ip, device);
         } catch (Exception e) {
             log.warn("保存违规面试问答失败, sessionId={}", sessionId, e);
         }

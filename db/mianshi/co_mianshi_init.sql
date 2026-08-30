@@ -220,6 +220,8 @@ CREATE TABLE `co_ai_chat_session` (
   `question_id` varchar(64) NOT NULL COMMENT '关联题目',
   `question_title` varchar(500) DEFAULT NULL,
   `airag_app_id` varchar(36) DEFAULT NULL COMMENT '关联 airag_app（可选）',
+  `ip_address` varchar(255) DEFAULT NULL COMMENT 'ip地址',
+  `user_device` varchar(255) DEFAULT NULL COMMENT '用户设备',
   PRIMARY KEY (`id`),
   KEY `idx_user_id` (`user_id`),
   KEY `idx_question_id` (`question_id`)
@@ -236,6 +238,8 @@ CREATE TABLE `co_ai_chat_message` (
   `role` varchar(20) NOT NULL COMMENT 'user/assistant',
   `content` mediumtext NOT NULL,
   `token_usage` int DEFAULT 0 COMMENT 'Token 消耗（预留）',
+  `ip_address` varchar(255) DEFAULT NULL COMMENT 'ip地址',
+  `user_device` varchar(255) DEFAULT NULL COMMENT '用户设备',
   PRIMARY KEY (`id`),
   KEY `idx_session_id` (`session_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI助手消息';

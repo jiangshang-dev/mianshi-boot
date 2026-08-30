@@ -14,4 +14,7 @@ public interface CoAiChatSessionMapper extends BaseMapper<CoAiChatSession> {
 
     @Select("SELECT id FROM co_user WHERE nickname LIKE CONCAT('%', #{kw}, '%') OR username LIKE CONCAT('%', #{kw}, '%')")
     List<String> findUserIdsByKeyword(@Param("kw") String kw);
+
+    @Select("SELECT login_device FROM co_user WHERE id = #{id} LIMIT 1")
+    String findLoginDevice(@Param("id") String id);
 }
