@@ -30,6 +30,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.nio.charset.StandardCharsets;
 
+/**
+ * 管理端「智能整理题库」接口。真正读 PDF / 拆题 / 调模型在 {@link CoCollectService}。
+ * /progress 只推 SSE：已入库=insertedCount，产出=rawCount，跳过=skippedCount。
+ */
 @Slf4j
 @Tag(name = "码上Offer-智能采集")
 @RestController

@@ -5,6 +5,7 @@ import lombok.Data;
 import java.util.ArrayList;
 import java.util.List;
 
+/** 本地从 Markdown / 编号问答拆出的一道原题，入库前会转成与 LLM 相同的 JSON。 */
 @Data
 public class CollectRawItem {
 

@@ -16,7 +16,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 
-/** 读取 Jeecg JUpload 存下来的本地 / OSS 文件。 */
+/**
+ * 读取知识库 / 额外截图在 Jeecg JUpload 里存下的文件。
+ * 路径可能是本地相对路径、OSS key、或完整 http(s) URL；都失败才返回 null，
+ * 采集页会显示「文件读不到」，这和「识别不到内容」不是一回事。
+ */
 @Slf4j
 @Component
 public class MaterialFileLoader {

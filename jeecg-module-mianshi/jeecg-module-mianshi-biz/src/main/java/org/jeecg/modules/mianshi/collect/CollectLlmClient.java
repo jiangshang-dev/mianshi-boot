@@ -28,7 +28,10 @@ import java.time.Duration;
 import java.util.*;
 
 /**
- * 采集漏斗调模型：文本和视觉都走 AgentScope 2 HarnessAgent.call()。
+ * 采集漏斗调模型：文本出题和扫描件识图都走 AgentScope 2 HarnessAgent.call()。
+ * <p>
+ * 约定只认一段 JSON：{"questions":[...]}。思考过程、Markdown 围栏、被 maxTokens 截断的尾巴
+ * 都会让 {@link #parseJsonObject} 失败；失败时返回空对象，调用方看到的就是「产出 0」。
  */
 @Slf4j
 @Component
@@ -150,6 +153,10 @@ public class CollectLlmClient {
         return builder.build();
     }
 
+    /**
+     * 从模型原文里抠第一个完整 JSON 对象。
+     * 截断、非 JSON、围栏不完整时返回 {}，并打 warn，方便对照「产出 0」。
+     */
     public static JSONObject parseJsonObject(String text) {
         String raw = StringUtils.defaultString(text).trim();
         if (raw.startsWith("```")) {
@@ -162,11 +169,13 @@ public class CollectLlmClient {
         int from = raw.indexOf('{');
         int to = raw.lastIndexOf('}');
         if (from < 0 || to <= from) {
+            log.warn("采集 JSON 找不到对象：{}", StringUtils.abbreviate(raw, 160));
             return new JSONObject();
         }
         try {
             return JSON.parseObject(raw.substring(from, to + 1));
         } catch (Exception e) {
+            log.warn("采集 JSON 解析失败：{} | 原文：{}", e.getMessage(), StringUtils.abbreviate(raw, 200));
             return new JSONObject();
         }
     }

@@ -29,7 +29,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.Locale;
 
-/** 知识库 / 上传文件：识别类型并抽出 PDF、Word、Markdown 正文。扫描件 PDF 不走 Tika。 */
+/**
+ * 知识库文件解析。
+ * <p>
+ * PDF 必须走 {@link #openPdf}：PDFBox 抽字 + 判断扫描件。不要用 Tika 解 PDF，
+ * 扫描页会被当成图片逐页解码，容易把采集线程卡死。
+ * Word/txt/md 才走 {@link #extractText}。
+ */
 public final class MaterialParser {
 
     private static final Logger log = LoggerFactory.getLogger(MaterialParser.class);
@@ -132,7 +138,10 @@ public final class MaterialParser {
             return doc.getNumberOfPages();
         }
 
-        /** 只抽前 3 页文字，用来判断是不是扫描件，不会解整本图。 */
+        /**
+         * 只抽前 3 页可选文字。封面/目录往往有字，正文却是图：
+         * 所以「有字」不等于能抽题，还要看 {@link #weakText(String)}。
+         */
         public String sampleText() {
             try {
                 PDFTextStripper stripper = new PDFTextStripper();
@@ -146,6 +155,7 @@ public final class MaterialParser {
             }
         }
 
+        /** 全书可选文字，上限 {@link #MAX_LEN}。合集 PDF 走这条，不再逐页渲图。 */
         public String fullText() {
             try {
                 PDFTextStripper stripper = new PDFTextStripper();
@@ -157,8 +167,28 @@ public final class MaterialParser {
             }
         }
 
+        /** 前 3 页几乎抽不出字，按扫描件走视觉识图。 */
         public boolean scanned() {
             return StringUtils.length(sampleText()) < 80;
+        }
+
+        /**
+         * 全文看起来抽不出可用中文（乱码、只有页眉水印、或几乎全是图）。
+         * 这种 PDF 若仍走文字分段，模型会一直返回空题目，界面就是「产出 0 / 跳过 0」。
+         */
+        public static boolean weakText(String text) {
+            String body = StringUtils.defaultString(text);
+            if (body.length() < 80) {
+                return true;
+            }
+            int cjk = 0;
+            for (int i = 0; i < body.length(); i++) {
+                char ch = body.charAt(i);
+                if (ch >= 0x4e00 && ch <= 0x9fff) {
+                    cjk++;
+                }
+            }
+            return cjk < 40;
         }
 
         /** 优先用页面里已经嵌好的扫描图，没有再渲页。输出压缩 JPEG。 */

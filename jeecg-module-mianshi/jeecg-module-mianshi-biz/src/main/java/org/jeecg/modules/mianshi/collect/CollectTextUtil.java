@@ -13,6 +13,13 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * 采集用的正文清洗和「本地拆题」。
+ * <p>
+ * 合集 PDF（Java集合面试题52道）常见排版是「1. 什么是集合」换行后跟答案。
+ * 这条路径不调模型：{@link #extractInterviewItems} → {@link #splitMianjing} / {@link #NUM_Q_RE}。
+ * 标题过滤见 {@link #looksLikeQuestion}：最短 4 字，否则「什么是集合」会被误杀。
+ */
 public final class CollectTextUtil {
 
     private static final Pattern SPACE_RE = Pattern.compile("[ \\t\\u00a0\\u3000]+");
@@ -25,17 +32,20 @@ public final class CollectTextUtil {
             "(关注公众号|微信扫码|加群学习|原文链接|版权声明|未经允许不得转载|点击上方|求职交流群)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern QUESTION_HINT_RE = Pattern.compile(
-            "(？|\\?|什么|为何|为什么|如何|怎么|区别|原理|实现|说说|讲讲|了解|优缺点|场景|对比|简述|解释|常考|谈谈|理解|哪些|机制|有何|吗|么|(?i)vs)");
+            "(？|\\?|什么|为何|为什么|如何|怎么|区别|原理|实现|说说|讲讲|了解|优缺点|场景|对比|简述|解释|常考|谈谈|理解|哪些|机制|有何|吗|么|特点|好处|作用|定义|底层|(?i)vs)");
     private static final Pattern TUTORIAL_NOISE_RE = Pattern.compile(
             "(入门|教程|官网|简介|保姆级|从零|手册|学习路线|环境搭建|安装指南|https?://|www\\.|笔记合集)");
     private static final Pattern INTERVIEW_ARTICLE_RE = Pattern.compile("(面试|面经|常考|笔试|高频题)");
     private static final Pattern H1_RE = Pattern.compile("(?m)^#\\s+(.+)$");
     private static final Pattern H3_RE = Pattern.compile("(?m)^###\\s+(.+)$");
+    /** 「问：…」「面试官：…」单独成行 */
     private static final Pattern QA_LINE_RE = Pattern.compile(
             "^(?:Q\\s*\\d*|问(?:题)?|面试官|一面|二面|三面|HR面)\\s*[：:.\\-、]\\s*(.+)$");
-    private static final Pattern NUM_Q_RE = Pattern.compile("^\\s*(?:\\d{1,2})[.、)]\\s*(.+\\S)$");
+    /** 「1. 什么是集合」编号题，最多三位数，避免把年份行当成题 */
+    private static final Pattern NUM_Q_RE = Pattern.compile("^\\s*(?:\\d{1,3})[.、)]\\s*(.+\\S)$");
+    /** 同一行里的「问：…答：」 */
     private static final Pattern INLINE_QA_RE = Pattern.compile(
-            "(?:\\d{1,2}[.、．)]\\s*)?(?:问(?:题)?\\s*[:：]\\s*)?([^\\n]{6,80}?[？?])\\s*(?:答案|答)\\s*[:：]\\s*");
+            "(?:\\d{1,3}[.、．)]\\s*)?(?:问(?:题)?\\s*[:：]\\s*)?([^\\n]{4,80}?[？?])\\s*(?:答案|答)\\s*[:：]\\s*");
     private static final Pattern CODE_FENCE_RE = Pattern.compile("```[\\s\\S]*?```");
     private static final Pattern IMG_RE = Pattern.compile("!\\[.*?\\]\\(.*?\\)");
 
@@ -78,9 +88,20 @@ public final class CollectTextUtil {
                 || (t.length() < 400 && lower.contains("click here") && lower.contains("http"));
     }
 
+    /**
+     * 像不像一道能拿去面试的题干。
+     * 最短 4 字：合集里大量「什么是集合」只有 5 字，旧阈值 6 会整批丢掉。
+     */
     public static boolean looksLikeQuestion(String title) {
         String t = cleanTitle(title).replaceFirst("^面试官[：:]\\s*", "");
-        if (t.length() < 6 || t.length() > 120) {
+        if (t.length() < 4 || t.length() > 120) {
+            return false;
+        }
+        // 答案里的「1. 容量自增长；」也会撞上编号正则，句号/分号结尾的不当题干
+        if (t.endsWith("；") || t.endsWith("。") || t.endsWith(";")) {
+            return false;
+        }
+        if (t.length() > 40 && (t.contains("，") || t.contains(","))) {
             return false;
         }
         if (TUTORIAL_NOISE_RE.matcher(t).find()) {
@@ -256,6 +277,42 @@ public final class CollectTextUtil {
     }
 
     public static List<CollectRawItem> splitMianjing(String text, String source, String sourceKey, String sourceUrl) {
+        return splitMianjing(text, source, sourceKey, sourceUrl, 12);
+    }
+
+    /**
+     * 从 PDF/Markdown 正文里按「1. 什么是…」「问：…」拆出原题。
+     * 合集类 PDF（Java集合面试题52道）常常是编号问答；采集主路径必须先走这里，
+     * 模型抽不到时界面才会一直「产出 0」。
+     */
+    public static List<CollectRawItem> extractInterviewItems(String text, String source, String sourceKey, String sourceUrl) {
+        return extractInterviewItems(text, source, sourceKey, sourceUrl, 12);
+    }
+
+    public static List<CollectRawItem> extractInterviewItems(String text, String source, String sourceKey, String sourceUrl,
+                                                            int maxItems) {
+        int cap = Math.max(1, maxItems);
+        List<CollectRawItem> items = splitMarkdownQuestions(text, source, sourceKey, sourceUrl);
+        if (items.isEmpty()) {
+            items = splitMianjing(text, source, sourceKey, sourceUrl, cap);
+        }
+        if (items.isEmpty()) {
+            items = extractInlineQa(cleanMarkdown(text), source, sourceKey, sourceUrl, cap);
+        }
+        List<CollectRawItem> questions = new ArrayList<>();
+        for (CollectRawItem item : items) {
+            if (looksLikeQuestion(item.getTitle()) && StringUtils.length(item.getContent()) >= 20) {
+                questions.add(item);
+                if (questions.size() >= cap) {
+                    break;
+                }
+            }
+        }
+        return questions;
+    }
+
+    public static List<CollectRawItem> splitMianjing(String text, String source, String sourceKey, String sourceUrl,
+                                                    int maxItems) {
         String body = cleanMarkdown(text);
         List<String[]> found = extractQa(body, QA_LINE_RE);
         if (found.isEmpty()) {
@@ -263,8 +320,9 @@ public final class CollectTextUtil {
         }
         List<CollectRawItem> items = new ArrayList<>();
         int i = 0;
+        int cap = Math.max(1, maxItems);
         for (String[] pair : found) {
-            if (pair[1].length() < 30) {
+            if (pair[1].length() < 20) {
                 continue;
             }
             CollectRawItem item = new CollectRawItem();
@@ -274,32 +332,14 @@ public final class CollectTextUtil {
             item.setContent(pair[1]);
             item.setSourceUrl(sourceUrl);
             items.add(item);
-            if (items.size() >= 12) {
+            if (items.size() >= cap) {
                 break;
             }
         }
         if (!items.isEmpty()) {
             return items;
         }
-        return extractInlineQa(body, source, sourceKey, sourceUrl);
-    }
-
-    /** 只拆面试问答，不把整篇教程当成一道题。 */
-    public static List<CollectRawItem> extractInterviewItems(String text, String source, String sourceKey, String sourceUrl) {
-        List<CollectRawItem> items = splitMarkdownQuestions(text, source, sourceKey, sourceUrl);
-        if (items.isEmpty()) {
-            items = splitMianjing(text, source, sourceKey, sourceUrl);
-        }
-        if (items.isEmpty()) {
-            items = extractInlineQa(cleanMarkdown(text), source, sourceKey, sourceUrl);
-        }
-        List<CollectRawItem> questions = new ArrayList<>();
-        for (CollectRawItem item : items) {
-            if (looksLikeQuestion(item.getTitle()) && StringUtils.length(item.getContent()) >= 30) {
-                questions.add(item);
-            }
-        }
-        return questions;
+        return extractInlineQa(body, source, sourceKey, sourceUrl, cap);
     }
 
     /** 一个 Markdown 文件就是一道题（开源题库常见写法）。 */
@@ -334,7 +374,8 @@ public final class CollectTextUtil {
         return item;
     }
 
-    private static List<CollectRawItem> extractInlineQa(String body, String source, String sourceKey, String sourceUrl) {
+    private static List<CollectRawItem> extractInlineQa(String body, String source, String sourceKey, String sourceUrl,
+                                                       int maxItems) {
         Matcher matcher = INLINE_QA_RE.matcher(body);
         List<int[]> spans = new ArrayList<>();
         List<String> titles = new ArrayList<>();
@@ -347,6 +388,7 @@ public final class CollectTextUtil {
             titles.add(title);
         }
         List<CollectRawItem> items = new ArrayList<>();
+        int cap = Math.max(1, maxItems);
         for (int i = 0; i < spans.size(); i++) {
             int start = spans.get(i)[1];
             int end = i + 1 < spans.size() ? spans.get(i + 1)[0] : body.length();
@@ -361,7 +403,7 @@ public final class CollectTextUtil {
             item.setContent(content);
             item.setSourceUrl(sourceUrl);
             items.add(item);
-            if (items.size() >= 12) {
+            if (items.size() >= cap) {
                 break;
             }
         }
@@ -454,6 +496,7 @@ public final class CollectTextUtil {
         return fm;
     }
 
+    /** 按行扫题干，下一题出现前的正文都算当前题答案。 */
     private static List<String[]> extractQa(String body, Pattern pattern) {
         List<String[]> found = new ArrayList<>();
         String current = "";

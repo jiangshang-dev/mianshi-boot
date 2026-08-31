@@ -13,6 +13,8 @@ agentscope:
     sys-prompt: classpath:prompts/mianshi-question-assistant.txt
     interview-agent-name: mianshi-interview-interviewer
     interview-sys-prompt: classpath:prompts/mianshi-interview-interviewer.txt
+    polish-agent-name: mianshi-answer-polish
+    polish-sys-prompt: classpath:prompts/mianshi-answer-polish.txt
     timeout-seconds: ${LLM_TIMEOUT_SECONDS:180}
     redis:
       key-prefix: ${AGENTSCOPE_REDIS_KEY_PREFIX:jeecg-ai:session:}
