@@ -310,7 +310,7 @@ public class CoCollectService extends ServiceImpl<CoCollectTaskMapper, CoCollect
     /**
      * 文字素材（Word/txt/可抽字的 PDF）：
      * <ol>
-     *   <li>勾了「提取原题」时，先用正则拆「1. 什么是集合」这类编号问答，不依赖模型</li>
+     *   <li>勾了「提取原题」时，先本地拆题（独立问句 / 编号问答 / 问：），不依赖模型</li>
      *   <li>勾了「扩展新题」，或本地一题都没拆到，再把正文切段丢给 LLM</li>
      * </ol>
      * 界面出现「第 X/4 段」只说明走了切段，不代表已经识别出题。
@@ -327,7 +327,7 @@ public class CoCollectService extends ServiceImpl<CoCollectTaskMapper, CoCollect
             List<CollectRawItem> local = CollectTextUtil.extractInterviewItems(
                     text, "kb", name, "", Math.min(40, Math.max(1, ctx.remain())));
             if (!local.isEmpty()) {
-                persistProgress(ctx, "「" + name + "」本地拆出 " + local.size() + " 道编号原题，开始入库");
+                persistProgress(ctx, "「" + name + "」本地拆出 " + local.size() + " 道原题，开始入库");
                 log.info("采集本地拆题 file={} items={} textLen={}", name, local.size(), StringUtils.length(text));
                 acceptQuestions(ctx, rawItemsToQuestions(local));
                 localGot = ctx.inserted - before;
@@ -431,7 +431,8 @@ public class CoCollectService extends ServiceImpl<CoCollectTaskMapper, CoCollect
             ctx.raw++;
             String title = CollectTextUtil.cleanTitle(q.getString("title"));
             String content = mergeContent(q);
-            if (title.length() < 4 || content.length() < 20 || !CollectTextUtil.looksLikeQuestion(title)) {
+            if (title.length() < 4 || content.length() < 20 || !CollectTextUtil.looksLikeQuestion(title)
+                    || CollectTextUtil.looksLikeEmbeddedExample(title, content)) {
                 ctx.skipped++;
                 continue;
             }
@@ -509,6 +510,8 @@ public class CoCollectService extends ServiceImpl<CoCollectTaskMapper, CoCollect
                 4. 无关该分类的题丢掉。
                 5. 本段最多 %d 道。没有合格题就返回 {"questions":[]}。
                 6. 素材里「1. 什么是集合」这种编号问答，title 用原题干，content 用紧随其后的答案，sourceType=extracted。
+                7. 不要把答案、示例、提示模板、伪代码里的「问题：…回答：…」拆成独立面试题，那是举例不是原题。
+                8. 如果素材是单独成行、以问号结尾的题干（如「什么是 Advanced RAG？」），title 用该行原文，content 用下一题之前的正文。
                 """.formatted(categoryName, mode, followUpNum, maxQuestions);
     }
 

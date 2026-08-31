@@ -6,6 +6,7 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -16,9 +17,9 @@ import java.util.regex.Pattern;
 /**
  * 采集用的正文清洗和「本地拆题」。
  * <p>
- * 合集 PDF（Java集合面试题52道）常见排版是「1. 什么是集合」换行后跟答案。
- * 这条路径不调模型：{@link #extractInterviewItems} → {@link #splitMianjing} / {@link #NUM_Q_RE}。
- * 标题过滤见 {@link #looksLikeQuestion}：最短 4 字，否则「什么是集合」会被误杀。
+ * 文档版式不统一，不能只靠一种正则。{@link #extractInterviewItems} 会同时试：
+ * 单独成行的问句（面试鸭速记通关版）、编号题（1. 什么是集合）、问：/面试官：，
+ * 再挑拆出合格题最多的那条。答案模板里的「问题：…回答：…」当举例丢掉。
  */
 public final class CollectTextUtil {
 
@@ -38,7 +39,7 @@ public final class CollectTextUtil {
     private static final Pattern INTERVIEW_ARTICLE_RE = Pattern.compile("(面试|面经|常考|笔试|高频题)");
     private static final Pattern H1_RE = Pattern.compile("(?m)^#\\s+(.+)$");
     private static final Pattern H3_RE = Pattern.compile("(?m)^###\\s+(.+)$");
-    /** 「问：…」「面试官：…」单独成行 */
+    /** 「问：…」「面试官：…」单独成行。答案模板里的「问题：…回答：…」会另判成举例 */
     private static final Pattern QA_LINE_RE = Pattern.compile(
             "^(?:Q\\s*\\d*|问(?:题)?|面试官|一面|二面|三面|HR面)\\s*[：:.\\-、]\\s*(.+)$");
     /** 「1. 什么是集合」编号题，最多三位数，避免把年份行当成题 */
@@ -46,6 +47,14 @@ public final class CollectTextUtil {
     /** 同一行里的「问：…答：」 */
     private static final Pattern INLINE_QA_RE = Pattern.compile(
             "(?:\\d{1,3}[.、．)]\\s*)?(?:问(?:题)?\\s*[:：]\\s*)?([^\\n]{4,80}?[？?])\\s*(?:答案|答)\\s*[:：]\\s*");
+    /** 答案里的分点「1）」不是新题 */
+    private static final Pattern NESTED_NUM_RE = Pattern.compile("^\\s*\\d+[）).、．]");
+    private static final Pattern ANSWER_LINE_RE = Pattern.compile("^(?:答|回答)\\s*[：:].*");
+    /** 举例/模板前文，后面的「问题：」是示例不是原题 */
+    private static final Pattern EXAMPLE_CUE_RE = Pattern.compile("例如|比如|譬如|示例|模板|如下|伪代码|举例");
+    /** 独立问句行若以这些词开头，多半是答案里的反问，不是题干 */
+    private static final Pattern NOT_TITLE_LEAD_RE = Pattern.compile(
+            "^(?:例如|比如|譬如|所以|因此|于是|那么|但是|不过|其实|另外|此外|首先|其次|最后|总之|即|也就是|换句话说|如下)");
     private static final Pattern CODE_FENCE_RE = Pattern.compile("```[\\s\\S]*?```");
     private static final Pattern IMG_RE = Pattern.compile("!\\[.*?\\]\\(.*?\\)");
 
@@ -101,13 +110,41 @@ public final class CollectTextUtil {
         if (t.endsWith("；") || t.endsWith("。") || t.endsWith(";")) {
             return false;
         }
-        if (t.length() > 40 && (t.contains("，") || t.contains(","))) {
+        boolean endsQuestion = t.endsWith("？") || t.endsWith("?");
+        // 以问号结尾的长题干允许有逗号；没有问号的长逗号句更像答案片段
+        if (!endsQuestion && t.length() > 40 && (t.contains("，") || t.contains(","))) {
             return false;
         }
         if (TUTORIAL_NOISE_RE.matcher(t).find()) {
             return false;
         }
-        return QUESTION_HINT_RE.matcher(t).find() || t.endsWith("？") || t.endsWith("?");
+        return QUESTION_HINT_RE.matcher(t).find() || endsQuestion;
+    }
+
+    /**
+     * 答案里的举例问答，不能当成独立面试题。
+     * 只看题干，以及正文开头那一小段是不是模板；长答案里夹着「问题：/【doc1】」举例不要紧。
+     */
+    public static boolean looksLikeEmbeddedExample(String title, String content) {
+        String t = cleanTitle(title);
+        if (t.isEmpty()) {
+            return false;
+        }
+        if (t.contains("【doc") || t.contains("问题：") || t.contains("问题:")) {
+            return true;
+        }
+        String lead = StringUtils.defaultString(content).strip();
+        if (lead.isEmpty()) {
+            return false;
+        }
+        int cut = lead.indexOf('\n');
+        String firstLine = cut < 0 ? lead : lead.substring(0, cut);
+        // 正文第一行就是引用块/短模板，说明这道「题」本身是举例
+        if (firstLine.contains("【doc") || firstLine.contains("doc1】")) {
+            return true;
+        }
+        boolean answerLead = firstLine.startsWith("回答") || firstLine.startsWith("答：") || firstLine.startsWith("答:");
+        return answerLead && firstLine.length() < 220 && (firstLine.contains("【") || firstLine.contains("doc"));
     }
 
     public static boolean isUsableTitle(String title) {
@@ -281,9 +318,12 @@ public final class CollectTextUtil {
     }
 
     /**
-     * 从 PDF/Markdown 正文里按「1. 什么是…」「问：…」拆出原题。
-     * 合集类 PDF（Java集合面试题52道）常常是编号问答；采集主路径必须先走这里，
-     * 模型抽不到时界面才会一直「产出 0」。
+     * 从 PDF/Markdown 正文拆出原题。版式不统一，按「哪种结构合格题更多」选路。
+     * <ul>
+     *   <li>面试鸭速记：单独成行、以问号结尾（什么是 Advanced RAG？）</li>
+     *   <li>合集编号：1. 什么是集合</li>
+     *   <li>问答体：问： / 面试官：；答案模板里的「问题：…回答：…」会丢掉</li>
+     * </ul>
      */
     public static List<CollectRawItem> extractInterviewItems(String text, String source, String sourceKey, String sourceUrl) {
         return extractInterviewItems(text, source, sourceKey, sourceUrl, 12);
@@ -292,20 +332,27 @@ public final class CollectTextUtil {
     public static List<CollectRawItem> extractInterviewItems(String text, String source, String sourceKey, String sourceUrl,
                                                             int maxItems) {
         int cap = Math.max(1, maxItems);
-        List<CollectRawItem> items = splitMarkdownQuestions(text, source, sourceKey, sourceUrl);
-        if (items.isEmpty()) {
-            items = splitMianjing(text, source, sourceKey, sourceUrl, cap);
-        }
-        if (items.isEmpty()) {
-            items = extractInlineQa(cleanMarkdown(text), source, sourceKey, sourceUrl, cap);
+        String body = cleanMarkdown(text);
+        String[] lines = mergeWrappedLines(body);
+        List<CollectRawItem> markdown = splitMarkdownQuestions(text, source, sourceKey, sourceUrl);
+        List<CollectRawItem> standalone = splitStandaloneQuestionLines(lines, source, sourceKey, sourceUrl, cap);
+        List<CollectRawItem> numbered = pairsToItems(extractQa(lines, NUM_Q_RE), source, sourceKey, sourceUrl, cap);
+        List<CollectRawItem> asked = pairsToItems(extractQa(lines, QA_LINE_RE), source, sourceKey, sourceUrl, cap);
+        List<CollectRawItem> items = pickRichest(standalone, numbered, asked, markdown);
+        if (usableCount(items) == 0) {
+            items = extractInlineQa(String.join("\n", lines), source, sourceKey, sourceUrl, cap);
         }
         List<CollectRawItem> questions = new ArrayList<>();
         for (CollectRawItem item : items) {
-            if (looksLikeQuestion(item.getTitle()) && StringUtils.length(item.getContent()) >= 20) {
-                questions.add(item);
-                if (questions.size() >= cap) {
-                    break;
-                }
+            if (!looksLikeQuestion(item.getTitle()) || StringUtils.length(item.getContent()) < 20) {
+                continue;
+            }
+            if (looksLikeEmbeddedExample(item.getTitle(), item.getContent())) {
+                continue;
+            }
+            questions.add(item);
+            if (questions.size() >= cap) {
+                break;
             }
         }
         return questions;
@@ -313,33 +360,47 @@ public final class CollectTextUtil {
 
     public static List<CollectRawItem> splitMianjing(String text, String source, String sourceKey, String sourceUrl,
                                                     int maxItems) {
-        String body = cleanMarkdown(text);
-        List<String[]> found = extractQa(body, QA_LINE_RE);
-        if (found.isEmpty()) {
-            found = extractQa(body, NUM_Q_RE);
+        String[] lines = mergeWrappedLines(cleanMarkdown(text));
+        List<CollectRawItem> asked = pairsToItems(extractQa(lines, QA_LINE_RE), source, sourceKey, sourceUrl, maxItems);
+        List<CollectRawItem> numbered = pairsToItems(extractQa(lines, NUM_Q_RE), source, sourceKey, sourceUrl, maxItems);
+        List<CollectRawItem> items = usableCount(numbered) >= usableCount(asked) ? numbered : asked;
+        if (usableCount(items) == 0) {
+            return extractInlineQa(String.join("\n", lines), source, sourceKey, sourceUrl, maxItems);
         }
-        List<CollectRawItem> items = new ArrayList<>();
-        int i = 0;
-        int cap = Math.max(1, maxItems);
-        for (String[] pair : found) {
-            if (pair[1].length() < 20) {
-                continue;
+        return items;
+    }
+
+    /** 哪种版式拆出的合格题更多，就用哪条；避免一份 PDF 里一个「问题：」举例盖掉几十道真题。 */
+    private static List<CollectRawItem> pickRichest(List<CollectRawItem> standalone,
+                                                    List<CollectRawItem> numbered,
+                                                    List<CollectRawItem> asked,
+                                                    List<CollectRawItem> markdown) {
+        List<CollectRawItem> best = markdown;
+        if (usableCount(asked) > usableCount(best)) {
+            best = asked;
+        }
+        if (usableCount(numbered) > usableCount(best)) {
+            best = numbered;
+        }
+        if (usableCount(standalone) > usableCount(best)) {
+            best = standalone;
+        }
+        return best;
+    }
+
+    private static int usableCount(List<CollectRawItem> items) {
+        int n = 0;
+        if (items == null) {
+            return 0;
+        }
+        for (CollectRawItem item : items) {
+            if (looksLikeQuestion(item.getTitle())
+                    && StringUtils.length(item.getContent()) >= 20
+                    && !looksLikeEmbeddedExample(item.getTitle(), item.getContent())) {
+                n++;
             }
-            CollectRawItem item = new CollectRawItem();
-            item.setSource(source);
-            item.setSourceKey(sourceKey + "#q" + i++);
-            item.setTitle(pair[0]);
-            item.setContent(pair[1]);
-            item.setSourceUrl(sourceUrl);
-            items.add(item);
-            if (items.size() >= cap) {
-                break;
-            }
         }
-        if (!items.isEmpty()) {
-            return items;
-        }
-        return extractInlineQa(body, source, sourceKey, sourceUrl, cap);
+        return n;
     }
 
     /** 一个 Markdown 文件就是一道题（开源题库常见写法）。 */
@@ -381,7 +442,7 @@ public final class CollectTextUtil {
         List<String> titles = new ArrayList<>();
         while (matcher.find()) {
             String title = cleanTitle(matcher.group(1));
-            if (!looksLikeQuestion(title)) {
+            if (!looksLikeQuestion(title) || looksLikeEmbeddedExample(title, "")) {
                 continue;
             }
             spans.add(new int[]{matcher.start(), matcher.end()});
@@ -496,27 +557,188 @@ public final class CollectTextUtil {
         return fm;
     }
 
-    /** 按行扫题干，下一题出现前的正文都算当前题答案。 */
-    private static List<String[]> extractQa(String body, Pattern pattern) {
+    /** 按行扫题干，下一题出现前的正文都算当前题答案。答案里的模板举例不新开题。 */
+    private static List<String[]> extractQa(String[] lines, Pattern pattern) {
         List<String[]> found = new ArrayList<>();
         String current = "";
         List<String> buf = new ArrayList<>();
-        for (String line : body.split("\n", -1)) {
-            Matcher m = pattern.matcher(line.strip());
+        for (int i = 0; i < lines.length; i++) {
+            String stripped = lines[i].strip();
+            Matcher m = pattern.matcher(stripped);
             if (m.matches() && looksLikeQuestion(m.group(1))) {
+                if (isEmbeddedExampleLine(lines, i, m.group(1), StringUtils.isNotBlank(current))) {
+                    if (StringUtils.isNotBlank(current)) {
+                        buf.add(lines[i]);
+                    }
+                    continue;
+                }
                 if (StringUtils.isNotBlank(current) && !buf.isEmpty()) {
                     found.add(new String[]{current, String.join("\n", buf).strip()});
                 }
                 current = cleanTitle(m.group(1));
                 buf = new ArrayList<>();
             } else if (StringUtils.isNotBlank(current)) {
-                buf.add(line);
+                buf.add(lines[i]);
             }
         }
         if (StringUtils.isNotBlank(current) && !buf.isEmpty()) {
             found.add(new String[]{current, String.join("\n", buf).strip()});
         }
         return found;
+    }
+
+    /**
+     * 面试鸭速记通关版：真题单独成行并以问号结尾。
+     * PDF 抽字可能把「【doc2】…问题：GDP…？」粘在一行，这类直接丢掉。
+     */
+    private static List<CollectRawItem> splitStandaloneQuestionLines(String[] lines, String source, String sourceKey,
+                                                                    String sourceUrl, int maxItems) {
+        List<int[]> hits = new ArrayList<>();
+        List<String> titles = new ArrayList<>();
+        for (int i = 0; i < lines.length; i++) {
+            String title = standaloneTitle(lines[i]);
+            if (title == null) {
+                continue;
+            }
+            hits.add(new int[]{i});
+            titles.add(title);
+        }
+        List<CollectRawItem> items = new ArrayList<>();
+        int cap = Math.max(1, maxItems);
+        for (int i = 0; i < hits.size(); i++) {
+            int from = hits.get(i)[0] + 1;
+            int to = i + 1 < hits.size() ? hits.get(i + 1)[0] : lines.length;
+            String content = String.join("\n", Arrays.copyOfRange(lines, from, to)).strip();
+            if (content.length() < 20) {
+                continue;
+            }
+            CollectRawItem item = new CollectRawItem();
+            item.setSource(source);
+            item.setSourceKey(sourceKey + "#s" + i);
+            item.setTitle(titles.get(i));
+            item.setContent(cleanMarkdown(content));
+            item.setSourceUrl(sourceUrl);
+            item.setHot(titles.get(i).contains("高频") || titles.get(i).contains("常考"));
+            items.add(item);
+            if (items.size() >= cap) {
+                break;
+            }
+        }
+        return items;
+    }
+
+    private static String standaloneTitle(String raw) {
+        String s = StringUtils.defaultString(raw).strip();
+        if (s.length() < 8 || s.length() > 120) {
+            return null;
+        }
+        if (!(s.endsWith("？") || s.endsWith("?"))) {
+            return null;
+        }
+        if (NESTED_NUM_RE.matcher(s).find() || ANSWER_LINE_RE.matcher(s).matches()) {
+            return null;
+        }
+        if (s.contains("【doc") || s.contains("问题：") || s.contains("问题:") || s.contains("回答：") || s.contains("回答:")) {
+            return null;
+        }
+        if (NOT_TITLE_LEAD_RE.matcher(s).find()) {
+            return null;
+        }
+        String title = cleanTitle(s);
+        return looksLikeQuestion(title) ? title : null;
+    }
+
+    private static List<CollectRawItem> pairsToItems(List<String[]> pairs, String source, String sourceKey,
+                                                    String sourceUrl, int maxItems) {
+        List<CollectRawItem> items = new ArrayList<>();
+        int cap = Math.max(1, maxItems);
+        int i = 0;
+        for (String[] pair : pairs) {
+            if (pair[1].length() < 20) {
+                continue;
+            }
+            CollectRawItem item = new CollectRawItem();
+            item.setSource(source);
+            item.setSourceKey(sourceKey + "#q" + i++);
+            item.setTitle(pair[0]);
+            item.setContent(pair[1]);
+            item.setSourceUrl(sourceUrl);
+            items.add(item);
+            if (items.size() >= cap) {
+                break;
+            }
+        }
+        return items;
+    }
+
+    /**
+     * PDF 题干常在行尾被切断：「…使用基础模」下一行只有「型？」。拼回去再认。
+     */
+    private static String[] mergeWrappedLines(String body) {
+        String[] raw = StringUtils.defaultString(body).split("\n", -1);
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < raw.length; i++) {
+            String s = raw[i].strip();
+            if (i + 1 < raw.length) {
+                String nxt = raw[i + 1].strip();
+                if (!s.isEmpty() && !nxt.isEmpty() && !endsSentence(s)
+                        && (nxt.endsWith("？") || nxt.endsWith("?")) && nxt.length() <= 24) {
+                    s = s + nxt;
+                    i++;
+                }
+            }
+            out.add(s);
+        }
+        return out.toArray(new String[0]);
+    }
+
+    private static boolean endsSentence(String s) {
+        if (s.isEmpty()) {
+            return false;
+        }
+        char c = s.charAt(s.length() - 1);
+        return c == '。' || c == '！' || c == '？' || c == '；' || c == '?' || c == '!';
+    }
+
+    /** 「问题：」后紧跟「回答：」，且前文是举例/角色模板，则留在当前答案里。 */
+    private static boolean isEmbeddedExampleLine(String[] lines, int i, String title, boolean alreadyInQuestion) {
+        String stripped = lines[i].strip();
+        boolean wentiPrefix = stripped.startsWith("问题");
+        String next = nextNonEmpty(lines, i + 1);
+        boolean nextIsAnswer = ANSWER_LINE_RE.matcher(next).matches();
+        String prev = joinRange(lines, Math.max(0, i - 6), i);
+        boolean cue = EXAMPLE_CUE_RE.matcher(prev).find();
+        boolean roleTpl = prev.contains("你是一个") || prev.contains("你是一名") || prev.contains("根据以下材料")
+                || prev.contains("请根据以下");
+        String following = joinRange(lines, i, Math.min(lines.length, i + 4));
+        boolean docCite = following.contains("【doc") || following.contains("doc1");
+        if (wentiPrefix && (roleTpl || (cue && nextIsAnswer) || docCite)) {
+            return true;
+        }
+        if (alreadyInQuestion && nextIsAnswer && (cue || roleTpl || docCite)) {
+            return true;
+        }
+        return wentiPrefix && looksLikeEmbeddedExample(title, next);
+    }
+
+    private static String nextNonEmpty(String[] lines, int from) {
+        for (int i = from; i < lines.length; i++) {
+            if (StringUtils.isNotBlank(lines[i])) {
+                return lines[i].strip();
+            }
+        }
+        return "";
+    }
+
+    private static String joinRange(String[] lines, int from, int to) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = from; i < to && i < lines.length; i++) {
+            if (sb.length() > 0) {
+                sb.append('\n');
+            }
+            sb.append(lines[i]);
+        }
+        return sb.toString();
     }
 
     private static String unescape(String raw) {
