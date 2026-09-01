@@ -16,6 +16,7 @@ public class CoAppSettingService extends ServiceImpl<CoAppSettingMapper, CoAppSe
     public static final String KEY_COMMENT = "comment_enabled";
     public static final String KEY_QUESTION_AI = "question_ai_enabled";
     public static final String KEY_INTERVIEW_AI = "interview_ai_enabled";
+    public static final String KEY_MEMBER = "member_enabled";
     public static final String CLOSED_MSG = "评论区已关闭";
 
     public AppFeatureVo getFeatures() {
@@ -23,6 +24,7 @@ public class CoAppSettingService extends ServiceImpl<CoAppSettingMapper, CoAppSe
         vo.setCommentEnabled(isOn(KEY_COMMENT));
         vo.setQuestionAiEnabled(isOn(KEY_QUESTION_AI));
         vo.setInterviewAiEnabled(isOn(KEY_INTERVIEW_AI));
+        vo.setMemberEnabled(isOn(KEY_MEMBER));
         return vo;
     }
 
@@ -37,6 +39,7 @@ public class CoAppSettingService extends ServiceImpl<CoAppSettingMapper, CoAppSe
         write(KEY_COMMENT, "appset_comment", req.isCommentEnabled());
         write(KEY_QUESTION_AI, "appset_qai", req.isQuestionAiEnabled());
         write(KEY_INTERVIEW_AI, "appset_ivai", req.isInterviewAiEnabled());
+        write(KEY_MEMBER, "appset_member", req.isMemberEnabled());
         return getFeatures();
     }
 

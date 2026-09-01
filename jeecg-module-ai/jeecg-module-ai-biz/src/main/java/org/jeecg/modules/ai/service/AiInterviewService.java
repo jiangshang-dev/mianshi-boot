@@ -23,6 +23,7 @@ import org.jeecg.modules.ai.mapper.CoAiChatSessionMapper;
 import org.jeecg.modules.ai.util.ClientDeviceUtil;
 import org.jeecg.modules.base.moderation.AliyunContentModerationService;
 import org.jeecg.modules.base.moderation.ModerationResult;
+import org.jeecg.modules.member.api.AiQuotaFacade;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -53,6 +54,7 @@ public class AiInterviewService {
     private final CoAiChatSessionMapper sessionMapper;
     private final CoAiChatMessageMapper messageMapper;
     private final ObjectProvider<IResumeContextProvider> resumeContextProvider;
+    private final ObjectProvider<AiQuotaFacade> quotaFacade;
     private final Path harnessWorkspace;
 
     public AiInterviewService(
@@ -63,7 +65,8 @@ public class AiInterviewService {
             CoAiChatMessageMapper messageMapper,
             AliyunContentModerationService moderationService,
             AiUserGuardService userGuardService,
-            ObjectProvider<IResumeContextProvider> resumeContextProvider) {
+            ObjectProvider<IResumeContextProvider> resumeContextProvider,
+            ObjectProvider<AiQuotaFacade> quotaFacade) {
         this.properties = properties;
         this.promptLoader = promptLoader;
         this.agentStateStore = agentStateStore;
@@ -72,6 +75,7 @@ public class AiInterviewService {
         this.resumeContextProvider = resumeContextProvider;
         this.moderationService = moderationService;
         this.userGuardService = userGuardService;
+        this.quotaFacade = quotaFacade;
         this.harnessWorkspace = Path.of(System.getProperty("java.io.tmpdir"), "mianshi-harness");
         try {
             Files.createDirectories(this.harnessWorkspace);
@@ -115,6 +119,15 @@ public class AiInterviewService {
 
         String action = StringUtils.defaultIfBlank(request.getAction(),
                 StringUtils.isBlank(request.getMessage()) ? "start" : "chat");
+        if ("start".equals(action)) {
+            AiQuotaFacade facade = quotaFacade.getIfAvailable();
+            if (facade != null) {
+                String quotaErr = facade.consume(request.getUserId(), AiQuotaFacade.SCENE_INTERVIEW_AI);
+                if (quotaErr != null) {
+                    return Flux.just(AiChatChunk.error(null, quotaErr, "", "", System.currentTimeMillis()));
+                }
+            }
+        }
         if ("chat".equals(action) && !StringUtils.isNotBlank(request.getMessage())) {
             return Flux.just(AiChatChunk.error(null, "message 不能为空", "", "", System.currentTimeMillis()));
         }

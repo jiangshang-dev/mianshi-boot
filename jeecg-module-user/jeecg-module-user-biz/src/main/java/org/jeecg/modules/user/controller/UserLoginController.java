@@ -142,8 +142,7 @@ public class UserLoginController {
     @Operation(summary = "第三方登录")
     @PostMapping("/thirdPartyLogin")
     public Result<LoginResultVO> thirdPartyLogin(@Validated @RequestBody ThirdPartyLoginDTO loginDTO, HttpServletRequest request) {
-        log.info("第三方登录请求, identityType: {}, identifier: {}", 
-                loginDTO.getIdentityType(), loginDTO.getIdentifier());
+        log.info("第三方登录请求, identityType: {}, identifier: {}", loginDTO.getIdentityType(), loginDTO.getIdentifier());
         
         try {
             LoginResultVO result = userService.thirdPartyLogin(loginDTO, request);

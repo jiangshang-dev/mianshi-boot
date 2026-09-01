@@ -1,0 +1,62 @@
+package org.jeecg.modules.mall.entity;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+import org.jeecgframework.poi.excel.annotation.Excel;
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.io.Serializable;
+import java.util.Date;
+
+@Data
+@TableName("co_mall_product")
+@Schema(description = "商城商品")
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class CoMallProduct implements Serializable {
+    @TableId(type = IdType.ASSIGN_ID)
+    private String id;
+    private String createBy;
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
+    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date createTime;
+    private String updateBy;
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
+    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date updateTime;
+    @Excel(name = "名称", width = 20)
+    private String name;
+    @Excel(name = "卖点", width = 24)
+    private String subtitle;
+    private String coverUrl;
+    private String images;
+    private String detail;
+    @Excel(name = "形态", width = 12)
+    @Schema(description = "virtual/physical")
+    private String goodsType;
+    @Excel(name = "支付", width = 12)
+    @Schema(description = "points/cash")
+    private String payType;
+    @Excel(name = "积分价", width = 10)
+    private Integer pointsPrice;
+    @Excel(name = "现金分", width = 10)
+    private Integer priceFen;
+    private Integer originalPriceFen;
+    private Integer freightFen;
+    @Excel(name = "库存", width = 10)
+    private Integer stock;
+    private Integer soldCount;
+    private String iapProductId;
+    private String virtualHint;
+    @Excel(name = "会员天数", width = 10)
+    @Schema(description = "虚拟商品兑换会员天数，0表示非会员商品")
+    private Integer memberDays;
+    private Integer sortNo;
+    @Excel(name = "状态", width = 8)
+    private Integer status;
+    private String remark;
+}

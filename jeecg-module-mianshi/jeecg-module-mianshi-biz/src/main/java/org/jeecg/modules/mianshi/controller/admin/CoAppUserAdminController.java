@@ -65,6 +65,7 @@ public class CoAppUserAdminController extends JeecgController<CoAppUser, CoAppUs
         if (entity.getCommentEnabled() != null && entity.getCommentEnabled() == 1) {
             entity.setCommentViolateCount(0);
         }
+        service.applyMemberPatch(entity);
         service.updateById(entity);
         return Result.OK("编辑成功!");
     }

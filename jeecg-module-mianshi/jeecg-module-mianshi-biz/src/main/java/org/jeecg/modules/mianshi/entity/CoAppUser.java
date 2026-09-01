@@ -45,6 +45,17 @@ public class CoAppUser implements Serializable {
     private Integer commentEnabled;
     @Excel(name = "评论违规次数", width = 12)
     private Integer commentViolateCount;
+    @Excel(name = "会员状态", width = 10)
+    @Schema(description = "0非会员 1有效 2已过期")
+    private Integer memberStatus;
+    @Excel(name = "会员到期时间", width = 20)
+    @Schema(description = "毫秒时间戳，0=永久")
+    private Long memberExpireTime;
+    @Excel(name = "会员等级", width = 14)
+    @Schema(description = "套餐编码 month/quarter/year/lifetime")
+    private String memberPlanCode;
+    @Excel(name = "积分", width = 10)
+    private Integer points;
     @Excel(name = "创建时间", width = 20)
     private Long createTime;
     private Long updateTime;

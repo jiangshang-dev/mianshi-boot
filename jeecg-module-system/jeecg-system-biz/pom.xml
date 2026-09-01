@@ -73,6 +73,21 @@
 			<artifactId>jeecg-module-mianshi-biz</artifactId>
 			<version>${jeecgboot.version}</version>
 		</dependency>
+		<dependency>
+			<groupId>org.jeecg</groupId>
+			<artifactId>jeecg-module-pay-biz</artifactId>
+			<version>${jeecgboot.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.jeecg</groupId>
+			<artifactId>jeecg-module-member-biz</artifactId>
+			<version>${jeecgboot.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.jeecg</groupId>
+			<artifactId>jeecg-module-mall-biz</artifactId>
+			<version>${jeecgboot.version}</version>
+		</dependency>
 	</dependencies>
 	
 </project>

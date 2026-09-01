@@ -7,6 +7,10 @@ rebel.xml
 **/target
 **/logs
 
+## 华为 IAP 私钥，禁止入库
+**/*.p8
+docx/*.p8
+
 ## front
 **/*.lock
 os_del.cmd

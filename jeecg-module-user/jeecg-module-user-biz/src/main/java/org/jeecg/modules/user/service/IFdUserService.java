@@ -74,6 +74,11 @@ public interface IFdUserService extends IService<FdUser> {
     UserInfoVO getUserInfo(String authorization);
 
     /**
+     * 解析并校验 App Authorization，返回有效 C 端用户
+     */
+    FdUser requireActiveUser(String authorization);
+
+    /**
      * 更新当前用户资料
      */
     UserInfoVO updateUserProfile(String authorization, UpdateUserProfileDTO dto);

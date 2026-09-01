@@ -23,6 +23,7 @@ import org.jeecg.modules.ai.mapper.CoAiChatSessionMapper;
 import org.jeecg.modules.ai.util.ClientDeviceUtil;
 import org.jeecg.modules.base.moderation.AliyunContentModerationService;
 import org.jeecg.modules.base.moderation.ModerationResult;
+import org.jeecg.modules.member.api.AiQuotaFacade;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -51,6 +52,7 @@ public class AiChatService {
     private final CoAiChatSessionMapper sessionMapper;
     private final CoAiChatMessageMapper messageMapper;
     private final ObjectProvider<IQuestionContextProvider> questionContextProvider;
+    private final ObjectProvider<AiQuotaFacade> quotaFacade;
     private final Path harnessWorkspace;
 
     public AiChatService(
@@ -61,7 +63,8 @@ public class AiChatService {
             CoAiChatMessageMapper messageMapper,
             AliyunContentModerationService moderationService,
             AiUserGuardService userGuardService,
-            ObjectProvider<IQuestionContextProvider> questionContextProvider) {
+            ObjectProvider<IQuestionContextProvider> questionContextProvider,
+            ObjectProvider<AiQuotaFacade> quotaFacade) {
         this.properties = properties;
         this.promptLoader = promptLoader;
         this.agentStateStore = agentStateStore;
@@ -70,6 +73,7 @@ public class AiChatService {
         this.questionContextProvider = questionContextProvider;
         this.moderationService = moderationService;
         this.userGuardService = userGuardService;
+        this.quotaFacade = quotaFacade;
         this.harnessWorkspace = Path.of(System.getProperty("java.io.tmpdir"), "mianshi-harness");
         try {
             Files.createDirectories(this.harnessWorkspace);
@@ -87,6 +91,10 @@ public class AiChatService {
         }
         if (StringUtils.isBlank(request.getUserId())) {
             return Flux.just(AiChatChunk.error(null, "请先登录后再使用 AI", "", "", System.currentTimeMillis()));
+        }
+        String quotaErr = consumeQuota(request.getUserId(), AiQuotaFacade.SCENE_QUESTION_AI);
+        if (quotaErr != null) {
+            return Flux.just(AiChatChunk.error(null, quotaErr, "", "", System.currentTimeMillis()));
         }
         String ip = ClientDeviceUtil.ip(httpRequest);
         String device = resolveDevice(httpRequest, request.getUserDevice(), request.getUserId());
@@ -318,5 +326,13 @@ public class AiChatService {
             return url;
         }
         return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+
+    private String consumeQuota(String userId, String scene) {
+        AiQuotaFacade facade = quotaFacade.getIfAvailable();
+        if (facade == null) {
+            return null;
+        }
+        return facade.consume(userId, scene);
     }
 }

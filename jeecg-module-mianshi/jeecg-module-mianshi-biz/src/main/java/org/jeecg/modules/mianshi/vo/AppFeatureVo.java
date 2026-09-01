@@ -10,4 +10,6 @@ public class AppFeatureVo {
     private boolean questionAiEnabled = true;
     /** 底部 Tab AI 模拟面试 */
     private boolean interviewAiEnabled = true;
+    /** 会员总开关：关闭后不校验额度、不展示会员标识与付费入口 */
+    private boolean memberEnabled = true;
 }

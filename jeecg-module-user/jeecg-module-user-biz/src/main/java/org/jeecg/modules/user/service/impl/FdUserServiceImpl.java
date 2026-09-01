@@ -623,7 +623,8 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
     /**
      * 解析并校验当前登录用户
      */
-    private FdUser requireActiveUser(String authorization) {
+    @Override
+    public FdUser requireActiveUser(String authorization) {
         String token = extractBearerToken(authorization);
         if (oConvertUtils.isEmpty(token)) {
             throw new JeecgBootException("Token不能为空");

@@ -210,6 +210,13 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/api/question-reports/**", "anon");
         filterChainDefinitionMap.put("/api/app/features", "anon");
         filterChainDefinitionMap.put("/api/app/features/**", "anon");
+        // 会员 / IAP：App 用 Authorization Bearer 自检；华为回调无登录态
+        filterChainDefinitionMap.put("/api/member", "anon");
+        filterChainDefinitionMap.put("/api/member/**", "anon");
+        filterChainDefinitionMap.put("/api/mall", "anon");
+        filterChainDefinitionMap.put("/api/mall/**", "anon");
+        filterChainDefinitionMap.put("/api/points", "anon");
+        filterChainDefinitionMap.put("/api/points/**", "anon");
         // App 用户登录（自建 JWT，不走 Jeecg X-Access-Token）
         filterChainDefinitionMap.put("/user/auth/**", "anon");
         filterChainDefinitionMap.put("/user/profile", "anon");

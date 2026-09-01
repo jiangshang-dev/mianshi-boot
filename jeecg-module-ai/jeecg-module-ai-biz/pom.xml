@@ -28,6 +28,11 @@
             <version>3.9.2</version>
         </dependency>
         <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-member-api</artifactId>
+            <version>3.9.2</version>
+        </dependency>
+        <dependency>
             <groupId>org.jeecgframework.boot3</groupId>
             <artifactId>jeecg-boot-base-core</artifactId>
         </dependency>

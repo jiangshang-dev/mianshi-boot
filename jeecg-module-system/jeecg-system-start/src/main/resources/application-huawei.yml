@@ -9,3 +9,13 @@ thirdparty:
     redirect-uri: ${HUAWEI_REDIRECT_URI:https://www.mianshi-offer.cn/jeecgboot}
     token-url: https://oauth-login.cloud.huawei.com/oauth2/v3/token
     dev-mode: false
+
+# 华为 IAP Kit 服务端验单（AGC → 应用内购买服务 → 服务端密钥管理）
+# 私钥文件不要提交仓库；生产用环境变量 HUAWEI_IAP_P8 指向服务器上的 .p8
+huawei:
+  iap:
+    issuer-id: ${HUAWEI_IAP_ISSUER_ID:36e1975d-9456-47fe-ab74-5bb3511fac97}
+    key-id: ${HUAWEI_IAP_KEY_ID:b7c00c9b-c5ec-41d9-bd6f-b65537f63b0d}
+    app-id: ${HUAWEI_CLIENT_ID:6917614613964067859}
+    private-key-path: ${HUAWEI_IAP_P8:/Users/xiaobai/DevEcoStudioProjects/mianshi-boot/jeecg-boot/docx/IAPKey_b7c00c9b-c5ec-41d9-bd6f-b65537f63b0d.p8}
+    root-url: https://iap.cloud.huawei.com

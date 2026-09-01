@@ -57,6 +57,25 @@
             <version>3.9.2</version>
         </dependency>
 
+        <!-- 支付 / 华为 IAP -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-pay-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
+        <!-- 会员 / AI 额度 -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-member-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
+        <!-- 积分商城 -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-mall-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
+
     </dependencies>
 
     <build>
