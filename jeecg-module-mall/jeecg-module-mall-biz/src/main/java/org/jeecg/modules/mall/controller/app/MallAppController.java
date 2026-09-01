@@ -43,7 +43,11 @@ public class MallAppController {
     @Operation(summary = "上架商品")
     @GetMapping("/products")
     public Result<List<CoMallProduct>> products() {
-        return Result.OK(tradeService.listOnSale());
+        List<CoMallProduct> list = tradeService.listOnSale();
+        for (CoMallProduct item : list) {
+            hidePanSecret(item);
+        }
+        return Result.OK(list);
     }
 
     @Operation(summary = "商品详情")
@@ -53,6 +57,7 @@ public class MallAppController {
         if (product == null || product.getStatus() == null || product.getStatus() != 1) {
             return Result.error("商品不存在");
         }
+        hidePanSecret(product);
         return Result.OK(product);
     }
 
@@ -104,10 +109,14 @@ public class MallAppController {
                                              @RequestParam(name = "pageNo", defaultValue = "1") Integer pageNo,
                                              @RequestParam(name = "pageSize", defaultValue = "20") Integer pageSize) {
         FdUser user = userService.requireActiveUser(authorization);
-        return Result.OK(orderService.lambdaQuery()
+        IPage<CoMallOrder> page = orderService.lambdaQuery()
                 .eq(CoMallOrder::getUserId, user.getId())
                 .orderByDesc(CoMallOrder::getCreateTime)
-                .page(new Page<>(pageNo, pageSize)));
+                .page(new Page<>(pageNo, pageSize));
+        for (CoMallOrder item : page.getRecords()) {
+            hidePanIfUnpaid(item);
+        }
+        return Result.OK(page);
     }
 
     @Operation(summary = "订单详情")
@@ -119,6 +128,7 @@ public class MallAppController {
         if (order == null || !user.getId().equals(order.getUserId())) {
             return Result.error("订单不存在");
         }
+        hidePanIfUnpaid(order);
         return Result.OK(order);
     }
 
@@ -136,5 +146,21 @@ public class MallAppController {
                                        @PathVariable String id) {
         FdUser user = userService.requireActiveUser(authorization);
         return Result.OK(tradeService.confirmReceive(user, id));
+    }
+
+    private void hidePanSecret(CoMallProduct product) {
+        if (product == null) {
+            return;
+        }
+        product.setPanUrl(null);
+        product.setPanCode(null);
+    }
+
+    private void hidePanIfUnpaid(CoMallOrder order) {
+        if (order == null || MallTradeService.RECEIVED.equals(order.getStatus())) {
+            return;
+        }
+        order.setPanUrl(null);
+        order.setPanCode(null);
     }
 }

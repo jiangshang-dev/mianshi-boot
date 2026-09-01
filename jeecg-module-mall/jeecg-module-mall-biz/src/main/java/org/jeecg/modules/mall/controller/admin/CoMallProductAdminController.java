@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.api.vo.Result;
+import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.aspect.annotation.AutoLog;
 import org.jeecg.common.system.base.controller.JeecgController;
 import org.jeecg.common.system.query.QueryGenerator;
@@ -120,8 +121,20 @@ public class CoMallProductAdminController extends JeecgController<CoMallProduct,
         if (entity.getFreightFen() == null) {
             entity.setFreightFen(0);
         }
-        if (entity.getMemberDays() == null || "physical".equals(entity.getGoodsType())) {
+        if (entity.getMemberDays() == null || "physical".equals(entity.getGoodsType())
+                || "pan".equals(entity.getGoodsType())) {
             entity.setMemberDays(0);
+        }
+        if ("pan".equals(entity.getGoodsType()) && StringUtils.isBlank(entity.getPanUrl())) {
+            throw new JeecgBootException("网盘商品请填写网盘链接");
+        }
+        if ("both".equals(entity.getPayType())) {
+            if (entity.getPointsPrice() == null || entity.getPointsPrice() <= 0) {
+                throw new JeecgBootException("积分或现金支付时请填写积分价");
+            }
+            if (entity.getPriceFen() == null || entity.getPriceFen() <= 0) {
+                throw new JeecgBootException("积分或现金支付时请填写现金价");
+            }
         }
         Date now = new Date();
         if (isAdd) {

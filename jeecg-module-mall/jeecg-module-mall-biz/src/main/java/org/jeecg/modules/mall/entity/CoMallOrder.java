@@ -71,4 +71,8 @@ public class CoMallOrder implements Serializable {
     private Date cancelTime;
     private String buyerRemark;
     private String adminRemark;
+    @Schema(description = "成交后下发的网盘链接")
+    private String panUrl;
+    @Schema(description = "成交后下发的提取码")
+    private String panCode;
 }

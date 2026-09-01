@@ -29,8 +29,10 @@ public class MallTradeService {
 
     public static final String VIRTUAL = "virtual";
     public static final String PHYSICAL = "physical";
+    public static final String PAN = "pan";
     public static final String POINTS = "points";
     public static final String CASH = "cash";
+    public static final String BOTH = "both";
     public static final String PENDING_PAY = "pending_pay";
     public static final String PAID = "paid";
     public static final String SHIPPED = "shipped";
@@ -157,7 +159,8 @@ public class MallTradeService {
             throw new JeecgBootException("库存不足");
         }
         boolean physical = PHYSICAL.equals(product.getGoodsType());
-        boolean pointsPay = !CASH.equals(product.getPayType());
+        String payType = resolvePayType(product, dto);
+        boolean pointsPay = POINTS.equals(payType);
         CoMallAddress address = null;
         if (physical) {
             address = resolveAddress(user.getId(), dto.getAddressId());
@@ -172,8 +175,8 @@ public class MallTradeService {
         order.setProductId(product.getId());
         order.setProductName(product.getName());
         order.setCoverUrl(product.getCoverUrl());
-        order.setGoodsType(physical ? PHYSICAL : VIRTUAL);
-        order.setPayType(pointsPay ? POINTS : CASH);
+        order.setGoodsType(resolveGoodsType(product));
+        order.setPayType(payType);
         order.setQuantity(qty);
         order.setBuyerRemark(StringUtils.trimToEmpty(dto.getRemark()));
         if (physical) {
@@ -186,6 +189,9 @@ public class MallTradeService {
         order.setFreightFen(freight);
         if (pointsPay) {
             int unit = nvl(product.getPointsPrice(), 0);
+            if (unit <= 0) {
+                throw new JeecgBootException("该商品未设置积分价");
+            }
             int cost = unit * qty;
             order.setPointsCost(cost);
             order.setAmountFen(0);
@@ -199,9 +205,13 @@ public class MallTradeService {
             } else {
                 order.setStatus(RECEIVED);
                 order.setReceiveTime(now);
+                attachPan(order, product);
             }
         } else {
             int unit = nvl(product.getPriceFen(), 0);
+            if (unit <= 0) {
+                throw new JeecgBootException("该商品未设置现金价");
+            }
             int goods = unit * qty;
             order.setPointsCost(0);
             order.setAmountFen(goods);
@@ -270,15 +280,14 @@ public class MallTradeService {
         if (StringUtils.isNotBlank(remark)) {
             order.setAdminRemark(remark);
         }
-        if (VIRTUAL.equals(order.getGoodsType())) {
+        if (!PHYSICAL.equals(order.getGoodsType())) {
             order.setStatus(RECEIVED);
             order.setReceiveTime(now);
-        }
-        orderService.updateById(order);
-        if (RECEIVED.equals(order.getStatus())) {
             CoMallProduct product = productService.getById(order.getProductId());
+            attachPan(order, product);
             fulfillMember(order, product);
         }
+        orderService.updateById(order);
         log.info("确认收款 orderNo={} goods={}", order.getOrderNo(), order.getGoodsType());
         return order;
     }
@@ -356,6 +365,41 @@ public class MallTradeService {
                 .eq(CoMallOrder::getUserId, userId)
                 .orderByDesc(CoMallOrder::getCreateTime)
                 .list();
+    }
+
+    private String resolvePayType(CoMallProduct product, MallOrderCreateDTO dto) {
+        String productPay = StringUtils.defaultIfBlank(product.getPayType(), POINTS);
+        if (BOTH.equals(productPay)) {
+            String chosen = dto == null ? "" : StringUtils.trimToEmpty(dto.getPayType());
+            if (!POINTS.equals(chosen) && !CASH.equals(chosen)) {
+                throw new JeecgBootException("请选择积分或现金支付");
+            }
+            return chosen;
+        }
+        return CASH.equals(productPay) ? CASH : POINTS;
+    }
+
+    private String resolveGoodsType(CoMallProduct product) {
+        if (PHYSICAL.equals(product.getGoodsType())) {
+            return PHYSICAL;
+        }
+        if (PAN.equals(product.getGoodsType())) {
+            if (StringUtils.isBlank(product.getPanUrl())) {
+                throw new JeecgBootException("网盘商品未配置链接");
+            }
+            return PAN;
+        }
+        return VIRTUAL;
+    }
+
+    private void attachPan(CoMallOrder order, CoMallProduct product) {
+        if (order == null || product == null) {
+            return;
+        }
+        if (PAN.equals(product.getGoodsType()) || StringUtils.isNotBlank(product.getPanUrl())) {
+            order.setPanUrl(StringUtils.trimToEmpty(product.getPanUrl()));
+            order.setPanCode(StringUtils.trimToEmpty(product.getPanCode()));
+        }
     }
 
     private void fulfillMember(CoMallOrder order, CoMallProduct product) {

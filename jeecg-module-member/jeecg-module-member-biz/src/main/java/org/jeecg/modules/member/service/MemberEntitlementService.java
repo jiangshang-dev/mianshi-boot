@@ -8,6 +8,7 @@ import org.jeecg.modules.mall.api.PointsRules;
 import org.jeecg.modules.member.entity.CoMemberPlan;
 import org.jeecg.modules.member.entity.CoMemberRecord;
 import org.jeecg.modules.member.util.MemberIds;
+import org.jeecg.modules.member.util.MemberPlanCodes;
 import org.jeecg.modules.user.entity.FdUser;
 import org.jeecg.modules.user.service.IFdUserService;
 import org.springframework.beans.factory.ObjectProvider;
@@ -125,8 +126,7 @@ public class MemberEntitlementService {
         Date now = new Date();
         Date start = now;
         Date end = null;
-        boolean lifetime = isActiveMember(user)
-                && (user.getMemberExpireTime() == null || user.getMemberExpireTime() <= 0);
+        boolean lifetime = isActiveMember(user) && MemberPlanCodes.isTrueLifetime(user.getMemberExpireTime());
         if (!lifetime) {
             long base = now.getTime();
             if (isActiveMember(user) && user.getMemberExpireTime() != null && user.getMemberExpireTime() > base) {
@@ -134,8 +134,10 @@ public class MemberEntitlementService {
             }
             end = new Date(base + TimeUnit.DAYS.toMillis(days));
             user.setMemberStatus(MEMBER_ACTIVE);
-            if (StringUtils.isBlank(user.getMemberPlanCode())) {
-                user.setMemberPlanCode(days >= 365 ? "year" : (days >= 90 ? "quarter" : "month"));
+            String granted = MemberPlanCodes.forDays(days);
+            String current = user.getMemberPlanCode();
+            if (StringUtils.isBlank(current) || MemberPlanCodes.LIFETIME.equals(current)) {
+                user.setMemberPlanCode(granted);
             }
             user.setMemberExpireTime(end.getTime());
             user.setUpdateTime(now.getTime());
@@ -147,14 +149,16 @@ public class MemberEntitlementService {
         record.setCreateTime(now);
         record.setUserId(user.getId());
         record.setOrderId(orderId);
-        record.setPlanCode(StringUtils.defaultIfBlank(user.getMemberPlanCode(), "month"));
+        record.setPlanCode(lifetime ? MemberPlanCodes.LIFETIME
+                : StringUtils.defaultIfBlank(user.getMemberPlanCode(), MemberPlanCodes.forDays(days)));
         record.setSource(source);
         record.setStartTime(start);
         record.setEndTime(end);
         record.setRemark(remark);
         recordService.save(record);
-        log.info("商城开通会员天数 userId={} days={} source={} orderId={} lifetime={} end={}",
-                user.getId(), days, source, orderId, lifetime, end == null ? "lifetime" : end);
+        log.info("商城开通会员天数 userId={} days={} source={} orderId={} lifetime={} plan={} end={}",
+                user.getId(), days, source, orderId, lifetime, record.getPlanCode(),
+                end == null ? "lifetime" : end);
     }
 
     @Transactional(rollbackFor = Exception.class)

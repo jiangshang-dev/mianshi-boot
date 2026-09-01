@@ -10,4 +10,6 @@ public class MallOrderCreateDTO {
     private Integer quantity;
     private String addressId;
     private String remark;
+    @Schema(description = "商品 payType=both 时必填 points/cash")
+    private String payType;
 }

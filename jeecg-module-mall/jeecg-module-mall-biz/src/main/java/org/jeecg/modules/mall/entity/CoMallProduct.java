@@ -36,10 +36,10 @@ public class CoMallProduct implements Serializable {
     private String images;
     private String detail;
     @Excel(name = "形态", width = 12)
-    @Schema(description = "virtual/physical")
+    @Schema(description = "virtual/physical/pan")
     private String goodsType;
     @Excel(name = "支付", width = 12)
-    @Schema(description = "points/cash")
+    @Schema(description = "points/cash/both")
     private String payType;
     @Excel(name = "积分价", width = 10)
     private Integer pointsPrice;
@@ -55,6 +55,10 @@ public class CoMallProduct implements Serializable {
     @Excel(name = "会员天数", width = 10)
     @Schema(description = "虚拟商品兑换会员天数，0表示非会员商品")
     private Integer memberDays;
+    @Schema(description = "网盘链接，仅后台可见，付款后写入订单")
+    private String panUrl;
+    @Schema(description = "网盘提取码")
+    private String panCode;
     private Integer sortNo;
     @Excel(name = "状态", width = 8)
     private Integer status;

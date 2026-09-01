@@ -7,6 +7,7 @@ import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.modules.member.api.AiQuotaFacade;
 import org.jeecg.modules.member.dto.IapVerifyDTO;
 import org.jeecg.modules.member.entity.CoMemberPlan;
+import org.jeecg.modules.member.util.MemberPlanCodes;
 import org.jeecg.modules.member.vo.MemberMeVO;
 import org.jeecg.modules.member.vo.MemberPlanVO;
 import org.jeecg.modules.pay.api.IapNotifyEvent;
@@ -39,11 +40,22 @@ public class MemberAppService {
         MemberMeVO vo = new MemberMeVO();
         boolean member = entitlementService.isActiveMember(user);
         vo.setMember(member);
-        vo.setPlanCode(StringUtils.defaultString(user.getMemberPlanCode()));
         vo.setExpireTime(user.getMemberExpireTime());
-        vo.setLifetime(member && (user.getMemberExpireTime() == null || user.getMemberExpireTime() <= 0));
-        CoMemberPlan current = entitlementService.findPlanByCode(user.getMemberPlanCode());
-        vo.setPlanName(current == null ? vo.getPlanCode() : current.getName());
+        vo.setLifetime(member && MemberPlanCodes.isTrueLifetime(user.getMemberExpireTime()));
+        String rawCode = StringUtils.defaultString(user.getMemberPlanCode());
+        if (vo.isLifetime()) {
+            vo.setPlanCode(MemberPlanCodes.LIFETIME);
+        } else if (MemberPlanCodes.LIFETIME.equals(rawCode)) {
+            vo.setPlanCode(remainingDays(user) <= 10 ? MemberPlanCodes.WEEK : "mall");
+        } else {
+            vo.setPlanCode(rawCode);
+        }
+        CoMemberPlan current = entitlementService.findPlanByCode(vo.getPlanCode());
+        if (current != null && StringUtils.isNotBlank(current.getName()) && !vo.getPlanCode().equals("mall")) {
+            vo.setPlanName(current.getName());
+        } else {
+            vo.setPlanName(MemberPlanCodes.displayName(vo.getPlanCode(), user.getMemberExpireTime()));
+        }
         vo.setQuestionAi(quotaService.snapshot(user, AiQuotaFacade.SCENE_QUESTION_AI));
         vo.setInterviewAi(quotaService.snapshot(user, AiQuotaFacade.SCENE_INTERVIEW_AI));
         vo.setPlans(listOnSalePlans());
@@ -111,6 +123,18 @@ public class MemberAppService {
         if (user != null) {
             entitlementService.revoke(user, "IAP refund " + event.getPurchaseOrderId());
         }
+    }
+
+    private int remainingDays(FdUser user) {
+        Long expire = user.getMemberExpireTime();
+        if (expire == null || expire <= 0) {
+            return 0;
+        }
+        long ms = expire - System.currentTimeMillis();
+        if (ms <= 0) {
+            return 0;
+        }
+        return (int) Math.ceil(ms / 86400000.0);
     }
 
     private MemberPlanVO toPlanVo(CoMemberPlan plan) {
