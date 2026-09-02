@@ -174,14 +174,21 @@ CREATE TABLE IF NOT EXISTS `co_forum_post` (
   `status` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1公开 0审核不通过仅作者可见',
   `reject_reason` varchar(255) DEFAULT NULL,
   `pinned` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1置顶，后台设置',
+  `featured` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1精华',
   `view_count` int NOT NULL DEFAULT 0,
   `like_count` int NOT NULL DEFAULT 0,
   `reply_count` int NOT NULL DEFAULT 0,
   `last_reply_time` datetime DEFAULT NULL,
+  `images` varchar(2048) DEFAULT NULL COMMENT '图片URL，逗号分隔',
   PRIMARY KEY (`id`),
   KEY `idx_co_forum_post_cat` (`category_id`, `status`, `pinned`, `last_reply_time`),
   KEY `idx_co_forum_post_user` (`user_id`, `create_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='广场主帖';
+
+ALTER TABLE `co_forum_post`
+  ADD COLUMN `images` varchar(2048) DEFAULT NULL COMMENT '图片URL，逗号分隔' AFTER `last_reply_time`;
+
+-- 已有库如缺精华字段，再执行 db/mianshi/co_forum_featured.sql
 
 CREATE TABLE IF NOT EXISTS `co_forum_reply` (
   `id` varchar(36) NOT NULL,
@@ -196,6 +203,7 @@ CREATE TABLE IF NOT EXISTS `co_forum_reply` (
   `status` tinyint(1) NOT NULL DEFAULT 1 COMMENT '1公开 0审核不通过仅作者可见',
   `reject_reason` varchar(255) DEFAULT NULL,
   `like_count` int NOT NULL DEFAULT 0,
+  `featured` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1精华',
   PRIMARY KEY (`id`),
   KEY `idx_co_forum_reply_post` (`post_id`, `status`, `create_time`),
   KEY `idx_co_forum_reply_user` (`user_id`, `create_time`)
@@ -280,14 +288,22 @@ FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `id` = 'co_menu_fcat');
 
 INSERT INTO `sys_permission` (`id`, `parent_id`, `name`, `url`, `component`, `is_route`, `component_name`, `redirect`, `menu_type`, `perms`, `perms_type`, `sort_no`, `always_show`, `icon`, `is_leaf`, `keep_alive`, `hidden`, `hide_tab`, `description`, `create_by`, `create_time`, `update_by`, `update_time`, `del_flag`, `rule_flag`, `status`, `internal_or_external`)
-SELECT 'co_menu_fpost', 'co_menu_forum', '广场主帖', '/mianshi/forumPost', 'mianshi/forumPost/index', 1, NULL, NULL, 1, NULL, '1', 2.00, 0, NULL, 1, 0, 0, 0, '置顶、删除、审核', 'admin', NOW(), NULL, NULL, 0, 0, '1', 0
+SELECT 'co_menu_fpost', 'co_menu_forum', '广场帖子', '/mianshi/forumPost', 'mianshi/forumPost/index', 1, NULL, NULL, 1, NULL, '1', 2.00, 0, NULL, 1, 0, 0, 0, '主帖与回帖审核', 'admin', NOW(), NULL, NULL, 0, 0, '1', 0
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `id` = 'co_menu_fpost');
 
 INSERT INTO `sys_permission` (`id`, `parent_id`, `name`, `url`, `component`, `is_route`, `component_name`, `redirect`, `menu_type`, `perms`, `perms_type`, `sort_no`, `always_show`, `icon`, `is_leaf`, `keep_alive`, `hidden`, `hide_tab`, `description`, `create_by`, `create_time`, `update_by`, `update_time`, `del_flag`, `rule_flag`, `status`, `internal_or_external`)
-SELECT 'co_menu_freply', 'co_menu_forum', '广场回帖', '/mianshi/forumReply', 'mianshi/forumReply/index', 1, NULL, NULL, 1, NULL, '1', 3.00, 0, NULL, 1, 0, 0, 0, '审核与删除', 'admin', NOW(), NULL, NULL, 0, 0, '1', 0
+SELECT 'co_menu_freply', 'co_menu_forum', '广场回帖', '/mianshi/forumReply', 'mianshi/forumReply/index', 1, NULL, NULL, 1, NULL, '1', 3.00, 0, NULL, 1, 0, 1, 1, '已并入广场帖子', 'admin', NOW(), NULL, NULL, 0, 0, '1', 0
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `id` = 'co_menu_freply');
+
+UPDATE `sys_permission`
+SET `name` = '广场帖子', `description` = '主帖与回帖审核', `update_time` = NOW()
+WHERE `id` = 'co_menu_fpost';
+
+UPDATE `sys_permission`
+SET `hidden` = 1, `hide_tab` = 1, `description` = '已并入广场帖子', `update_time` = NOW()
+WHERE `id` = 'co_menu_freply';
 
 INSERT INTO `sys_permission` (`id`, `parent_id`, `name`, `url`, `component`, `is_route`, `component_name`, `redirect`, `menu_type`, `perms`, `perms_type`, `sort_no`, `always_show`, `icon`, `is_leaf`, `keep_alive`, `hidden`, `hide_tab`, `description`, `create_by`, `create_time`, `update_by`, `update_time`, `del_flag`, `rule_flag`, `status`, `internal_or_external`)
 SELECT 'co_menu_fset', 'co_menu_forum', '发帖规则', '/mianshi/forumSetting', 'mianshi/forumSetting/index', 1, NULL, NULL, 1, NULL, '1', 4.00, 0, NULL, 1, 0, 0, 0, '发帖积分', 'admin', NOW(), NULL, NULL, 0, 0, '1', 0

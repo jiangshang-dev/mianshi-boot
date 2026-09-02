@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.jeecg.modules.forum.mapper.CoForumReplyMapper">
+
+    <update id="addLike">
+        UPDATE co_forum_reply
+        SET like_count = GREATEST(IFNULL(like_count, 0) + #{delta}, 0)
+        WHERE id = #{id}
+    </update>
+</mapper>

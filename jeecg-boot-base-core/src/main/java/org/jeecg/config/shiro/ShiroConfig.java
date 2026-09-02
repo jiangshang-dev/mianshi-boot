@@ -217,12 +217,18 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/api/mall/**", "anon");
         filterChainDefinitionMap.put("/api/points", "anon");
         filterChainDefinitionMap.put("/api/points/**", "anon");
+        filterChainDefinitionMap.put("/api/blog", "anon");
+        filterChainDefinitionMap.put("/api/blog/**", "anon");
+        filterChainDefinitionMap.put("/api/forum", "anon");
+        filterChainDefinitionMap.put("/api/forum/**", "anon");
         // App 用户登录（自建 JWT，不走 Jeecg X-Access-Token）
         filterChainDefinitionMap.put("/user/auth/**", "anon");
         filterChainDefinitionMap.put("/user/profile", "anon");
         filterChainDefinitionMap.put("/user/profile/**", "anon");
         filterChainDefinitionMap.put("/user/feedback", "anon");
         filterChainDefinitionMap.put("/user/feedback/**", "anon");
+        filterChainDefinitionMap.put("/user/upload", "anon");
+        filterChainDefinitionMap.put("/user/common/static/**", "anon");
 
         //错误路径排除
         filterChainDefinitionMap.put("/error", "anon");

@@ -88,6 +88,16 @@
 			<artifactId>jeecg-module-mall-biz</artifactId>
 			<version>${jeecgboot.version}</version>
 		</dependency>
+		<dependency>
+			<groupId>org.jeecg</groupId>
+			<artifactId>jeecg-module-blog-biz</artifactId>
+			<version>${jeecgboot.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.jeecg</groupId>
+			<artifactId>jeecg-module-forum-biz</artifactId>
+			<version>${jeecgboot.version}</version>
+		</dependency>
 	</dependencies>
 	
 </project>

@@ -12,4 +12,8 @@ public class AppFeatureVo {
     private boolean interviewAiEnabled = true;
     /** 会员总开关：关闭后不校验额度、不展示会员标识与付费入口 */
     private boolean memberEnabled = true;
+    /** 底部专栏 Tab，关闭后 App 彻底不显示 */
+    private boolean blogEnabled = true;
+    /** 底部广场 Tab，关闭后 App 彻底不显示 */
+    private boolean forumEnabled = true;
 }

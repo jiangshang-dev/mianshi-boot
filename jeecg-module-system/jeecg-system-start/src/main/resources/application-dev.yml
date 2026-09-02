@@ -51,6 +51,11 @@ spring:
       host: ${REDIS_HOST:127.0.0.1}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: admin
+    password: admin
 
 jeecg:
   redisson:
@@ -58,6 +63,7 @@ jeecg:
     password: ${REDIS_PASSWORD:}
     type: STANDALONE
     enabled: true
+
 
 mianshi:
   collect:

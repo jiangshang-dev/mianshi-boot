@@ -1,5 +1,5 @@
 mybatis-plus:
-  mapper-locations: classpath*:org/jeecg/**/xml/*Mapper.xml
+  mapper-locations: classpath*:org/jeecg/**/xml/*Mapper.xml,classpath*:mapper/**/*Mapper.xml
   global-config:
     banner: false
     db-config:

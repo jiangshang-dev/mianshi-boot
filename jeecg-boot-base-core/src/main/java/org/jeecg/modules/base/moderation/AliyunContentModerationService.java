@@ -23,6 +23,7 @@ public class AliyunContentModerationService implements IContentModerationService
 
     @Resource
     private AliyunGreenProperties properties;
+    private volatile Client client;
 
     @Override
     public ModerationResult moderate(String content) {
@@ -32,19 +33,13 @@ public class AliyunContentModerationService implements IContentModerationService
             return ModerationResult.pass();
         }
         try {
-            Config config = new Config()
-                    .setAccessKeyId(properties.getAccessKeyId())
-                    .setAccessKeySecret(properties.getAccessKeySecret())
-                    .setEndpoint(properties.getEndpoint());
-            Client client = new Client(config);
-
             Map<String, String> params = new HashMap<>();
             params.put("content", content);
             TextModerationRequest request = new TextModerationRequest()
                     .setService("comment_detection")
                     .setServiceParameters(JSON.toJSONString(params));
 
-            TextModerationResponse response = client.textModeration(request);
+            TextModerationResponse response = client().textModeration(request);
             if (response == null || response.getBody() == null) {
                 return ModerationResult.pending("审核服务无响应");
             }
@@ -61,6 +56,25 @@ public class AliyunContentModerationService implements IContentModerationService
         } catch (Exception e) {
             log.error("阿里云内容审核异常", e);
             return ModerationResult.pending("审核服务暂不可用");
+        }
+    }
+
+    private Client client() throws Exception {
+        Client existing = this.client;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (this) {
+            if (this.client == null) {
+                Config config = new Config()
+                        .setAccessKeyId(properties.getAccessKeyId())
+                        .setAccessKeySecret(properties.getAccessKeySecret())
+                        .setEndpoint(properties.getEndpoint())
+                        .setConnectTimeout(2000)
+                        .setReadTimeout(4000);
+                this.client = new Client(config);
+            }
+            return this.client;
         }
     }
 

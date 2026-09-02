@@ -1,0 +1,34 @@
+package org.jeecg.modules.forum.vo;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import lombok.Data;
+
+import java.util.Date;
+import java.util.List;
+
+@Data
+public class ForumPostListVo {
+    private String id;
+    private String categoryId;
+    private String categoryName;
+    private Long userId;
+    private String nickname;
+    private String avatar;
+    private boolean member;
+    private String title;
+    private String summary;
+    private String coverUrl;
+    private List<String> images;
+    private boolean pinned;
+    private boolean featured;
+    private boolean rejected;
+    private boolean pending;
+    private String rejectHint;
+    private boolean liked;
+    private boolean mine;
+    private int viewCount;
+    private int likeCount;
+    private int replyCount;
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date createTime;
+}

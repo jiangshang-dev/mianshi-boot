@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.jeecg.modules.blog.mapper.CoBlogCommentVoteMapper">
+
+    <select id="findUserVotes" resultType="org.jeecg.modules.blog.vo.BlogCommentVoteRow">
+        SELECT v.comment_id AS commentId, v.vote AS vote
+        FROM co_blog_comment_vote v
+        INNER JOIN co_blog_comment c ON c.id = v.comment_id
+        WHERE v.user_id = #{userId}
+          AND c.article_id = #{articleId}
+    </select>
+
+    <update id="addLike">
+        UPDATE co_blog_comment
+        SET like_count = GREATEST(IFNULL(like_count, 0) + #{delta}, 0)
+        WHERE id = #{id}
+    </update>
+
+    <update id="addDislike">
+        UPDATE co_blog_comment
+        SET dislike_count = GREATEST(IFNULL(dislike_count, 0) + #{delta}, 0)
+        WHERE id = #{id}
+    </update>
+</mapper>

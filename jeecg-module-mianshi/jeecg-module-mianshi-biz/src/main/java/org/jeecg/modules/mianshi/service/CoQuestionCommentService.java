@@ -8,8 +8,11 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.modules.base.moderation.AliyunContentModerationService;
+import org.jeecg.modules.base.moderation.ContentAuditMessage;
+import org.jeecg.modules.base.moderation.ContentAuditPublisher;
 import org.jeecg.modules.base.moderation.ModerationResult;
 import org.jeecg.modules.mianshi.entity.CoAppUser;
 import org.jeecg.modules.mianshi.entity.CoQuestionComment;
@@ -25,6 +28,8 @@ import org.jeecg.modules.mianshi.vo.CommentVoteResult;
 import org.jeecg.modules.mianshi.vo.CommentVoteRow;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
@@ -37,12 +42,14 @@ import java.util.List;
 import java.util.Map;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMapper, CoQuestionComment> {
 
     public static final int MAX_CONTENT_LEN = 500;
 
     private final AliyunContentModerationService moderationService;
+    private final ContentAuditPublisher contentAuditPublisher;
     private final CommentUserGuardService commentGuardService;
     private final CoAppSettingService appSettingService;
     private final CoAppUserService appUserService;
@@ -58,7 +65,8 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
                     w.eq(CoQuestionComment::getStatus, CoQuestionComment.STATUS_PUBLIC);
                     if (StringUtils.isNotBlank(userId)) {
                         w.or(inner -> inner.eq(CoQuestionComment::getUserId, userId)
-                                .eq(CoQuestionComment::getStatus, CoQuestionComment.STATUS_REJECTED));
+                                .in(CoQuestionComment::getStatus, CoQuestionComment.STATUS_REJECTED,
+                                        CoQuestionComment.STATUS_PENDING));
                     }
                 })
                 .orderByAsc(CoQuestionComment::getCreateTime);
@@ -94,19 +102,9 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
             if (parent == null || !req.getQuestionId().equals(parent.getQuestionId())) {
                 throw new IllegalArgumentException("回复的评论不存在");
             }
-            if (parent.getStatus() != null && parent.getStatus() == CoQuestionComment.STATUS_REJECTED) {
-                throw new IllegalArgumentException("该评论未通过审核，无法回复");
+            if (parent.getStatus() == null || parent.getStatus() != CoQuestionComment.STATUS_PUBLIC) {
+                throw new IllegalArgumentException("该评论审核中或未通过，无法回复");
             }
-        }
-
-        ModerationResult moderate = moderationService.moderate(content);
-        String hint = null;
-        int status = CoQuestionComment.STATUS_PUBLIC;
-        String rejectReason = null;
-        if (moderate.isReject()) {
-            status = CoQuestionComment.STATUS_REJECTED;
-            rejectReason = readableRejectReason(moderate);
-            hint = commentGuardService.onRejected(req.getUserId(), rejectReason);
         }
 
         Date now = new Date();
@@ -115,8 +113,7 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
         row.setQuestionId(req.getQuestionId());
         row.setUserId(req.getUserId());
         row.setContent(content);
-        row.setStatus(status);
-        row.setRejectReason(rejectReason);
+        row.setStatus(CoQuestionComment.STATUS_PENDING);
         row.setLikeCount(0);
         row.setDislikeCount(0);
         row.setCreateTime(now);
@@ -135,9 +132,10 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
             row.setRootId(row.getId());
             updateById(row);
         }
+        enqueueAudit(row.getId());
         fillUsers(List.of(row));
         CommentAppVo vo = toVo(row);
-        vo.setHint(hint);
+        vo.setHint(ContentAuditMessage.HINT_PENDING);
         vo.setLikeCount(0);
         vo.setDislikeCount(0);
         vo.setMyVote(0);
@@ -486,6 +484,52 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
         return n;
     }
 
+    public void auditComment(String id) {
+        CoQuestionComment row = getById(id);
+        if (row == null || row.getStatus() == null || row.getStatus() != CoQuestionComment.STATUS_PENDING) {
+            return;
+        }
+        ModerationResult moderate = moderationService.moderate(StringUtils.defaultString(row.getContent()));
+        if (moderate.isReject()) {
+            String reason = readableRejectReason(moderate);
+            row.setStatus(CoQuestionComment.STATUS_REJECTED);
+            row.setRejectReason(reason);
+            row.setUpdateTime(new Date());
+            updateById(row);
+            if (StringUtils.isNotBlank(row.getUserId())) {
+                commentGuardService.onRejected(row.getUserId(), reason);
+            }
+            log.info("题目评论审核拒绝 id={}", id);
+            return;
+        }
+        row.setStatus(CoQuestionComment.STATUS_PUBLIC);
+        row.setRejectReason(null);
+        row.setUpdateTime(new Date());
+        updateById(row);
+        log.info("题目评论审核通过 id={}", id);
+    }
+
+    private void enqueueAudit(String id) {
+        Runnable task = () -> {
+            try {
+                contentAuditPublisher.submit(ContentAuditMessage.QUESTION_COMMENT, id);
+            } catch (Exception e) {
+                log.warn("题目评论审核入队失败，改为同步 id={}", id, e);
+                auditComment(id);
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
+    }
+
     private void bumpCount(String commentId, int vote, int delta) {
         if (vote == CoQuestionCommentVote.LIKE) {
             voteMapper.addLike(commentId, delta);
@@ -503,9 +547,12 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
             return;
         }
         for (CommentAppVo vo : nodes) {
-            if (vo.getStatus() != null && vo.getStatus() == CoQuestionComment.STATUS_REJECTED
-                    && viewerId.equals(vo.getUserId())) {
-                vo.setHint(commentGuardService.hintForExisting(viewerId, vo.getRejectReason()));
+            if (vo.getStatus() != null && viewerId.equals(vo.getUserId())) {
+                if (vo.getStatus() == CoQuestionComment.STATUS_REJECTED) {
+                    vo.setHint(commentGuardService.hintForExisting(viewerId, vo.getRejectReason()));
+                } else if (vo.getStatus() == CoQuestionComment.STATUS_PENDING) {
+                    vo.setHint(ContentAuditMessage.HINT_PENDING);
+                }
             }
             fillRejectHints(vo.getReplies(), viewerId);
         }

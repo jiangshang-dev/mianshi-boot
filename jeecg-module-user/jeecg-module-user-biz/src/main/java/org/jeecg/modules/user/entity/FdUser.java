@@ -115,6 +115,22 @@ public class FdUser implements Serializable {
     @Schema(description = "评论违规次数")
     private Integer commentViolateCount;
 
+    /**专栏评论 1开 0关*/
+    @Schema(description = "专栏评论开关 1开 0关")
+    private Integer blogCommentEnabled;
+
+    /**专栏评论违规次数*/
+    @Schema(description = "专栏评论违规次数")
+    private Integer blogViolateCount;
+
+    /**广场发帖/回帖 1开 0关*/
+    @Schema(description = "广场发帖回帖开关 1开 0关")
+    private Integer forumPostEnabled;
+
+    /**广场违规次数*/
+    @Schema(description = "广场发帖回帖违规次数")
+    private Integer forumViolateCount;
+
     /**参与活动 1开 0关*/
     @Schema(description = "参与活动 1开 0关")
     private Integer activityEnabled;

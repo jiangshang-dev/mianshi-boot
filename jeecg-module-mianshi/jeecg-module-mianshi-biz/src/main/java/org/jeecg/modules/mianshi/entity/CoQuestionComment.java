@@ -21,6 +21,7 @@ public class CoQuestionComment implements Serializable {
 
     public static final int STATUS_REJECTED = 0;
     public static final int STATUS_PUBLIC = 1;
+    public static final int STATUS_PENDING = 2;
 
     @TableId(type = IdType.INPUT)
     private String id;

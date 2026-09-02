@@ -32,8 +32,9 @@ public class CoAppFeatureAdminController {
     @PostMapping
     public Result<AppFeatureVo> save(@RequestBody AppFeatureVo req) {
         AppFeatureVo vo = appSettingService.saveFeatures(req);
-        log.info("更新 App 功能开关 comment={} qAi={} ivAi={} member={}",
-                vo.isCommentEnabled(), vo.isQuestionAiEnabled(), vo.isInterviewAiEnabled(), vo.isMemberEnabled());
+        log.info("更新 App 功能开关 comment={} qAi={} ivAi={} member={} blog={} forum={}",
+                vo.isCommentEnabled(), vo.isQuestionAiEnabled(), vo.isInterviewAiEnabled(),
+                vo.isMemberEnabled(), vo.isBlogEnabled(), vo.isForumEnabled());
         return Result.OK(vo);
     }
 }

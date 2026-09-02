@@ -75,6 +75,18 @@
             <artifactId>jeecg-module-mall-biz</artifactId>
             <version>3.9.2</version>
         </dependency>
+        <!-- 专栏 -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-blog-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
+        <!-- 广场 -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-forum-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
 
     </dependencies>
 

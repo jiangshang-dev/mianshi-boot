@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.jeecg.modules.blog.mapper.CoBlogSettingMapper">
+
+    <select id="findValue" resultType="java.lang.String">
+        SELECT setting_value
+        FROM co_app_setting
+        WHERE setting_key = #{key}
+        LIMIT 1
+    </select>
+
+    <update id="updateValue">
+        UPDATE co_app_setting
+        SET setting_value = #{value},
+            update_time = NOW()
+        WHERE setting_key = #{key}
+    </update>
+
+    <insert id="insertValue">
+        INSERT INTO co_app_setting (id, setting_key, setting_value, update_time)
+        VALUES (#{id}, #{key}, #{value}, NOW())
+    </insert>
+</mapper>

@@ -1,0 +1,27 @@
+package org.jeecg.modules.blog.vo;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import lombok.Data;
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.util.Date;
+
+@Data
+public class BlogArticleListVo {
+    private String id;
+    private String categoryId;
+    private String categoryName;
+    private String title;
+    private String summary;
+    private String coverUrl;
+    private String authorName;
+    private boolean vipOnly;
+    private boolean recommend;
+    private int viewCount;
+    private int likeCount;
+    private int commentCount;
+    private int favoriteCount;
+    @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
+    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date publishTime;
+}

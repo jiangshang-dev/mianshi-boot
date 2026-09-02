@@ -45,6 +45,14 @@ public class CoAppUser implements Serializable {
     private Integer commentEnabled;
     @Excel(name = "评论违规次数", width = 12)
     private Integer commentViolateCount;
+    @Excel(name = "专栏评论开关", width = 12)
+    private Integer blogCommentEnabled;
+    @Excel(name = "专栏违规次数", width = 12)
+    private Integer blogViolateCount;
+    @Excel(name = "广场发帖开关", width = 12)
+    private Integer forumPostEnabled;
+    @Excel(name = "广场违规次数", width = 12)
+    private Integer forumViolateCount;
     @Excel(name = "会员状态", width = 10)
     @Schema(description = "0非会员 1有效 2已过期")
     private Integer memberStatus;

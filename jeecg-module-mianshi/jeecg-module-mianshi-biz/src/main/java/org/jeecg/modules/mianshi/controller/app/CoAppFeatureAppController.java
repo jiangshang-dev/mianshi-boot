@@ -24,8 +24,9 @@ public class CoAppFeatureAppController {
     @GetMapping
     public Result<AppFeatureVo> features() {
         AppFeatureVo vo = appSettingService.getFeatures();
-        log.info("App 拉取功能开关 comment={} qAi={} ivAi={} member={}",
-                vo.isCommentEnabled(), vo.isQuestionAiEnabled(), vo.isInterviewAiEnabled(), vo.isMemberEnabled());
+        log.info("App 拉取功能开关 comment={} qAi={} ivAi={} member={} blog={} forum={}",
+                vo.isCommentEnabled(), vo.isQuestionAiEnabled(), vo.isInterviewAiEnabled(),
+                vo.isMemberEnabled(), vo.isBlogEnabled(), vo.isForumEnabled());
         return Result.OK(vo);
     }
 }

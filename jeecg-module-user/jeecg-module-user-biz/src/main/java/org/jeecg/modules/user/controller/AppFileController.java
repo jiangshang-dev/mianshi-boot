@@ -31,7 +31,7 @@ import java.util.Set;
 @RestController
 public class AppFileController {
 
-    private static final Set<String> ALLOWED_BIZ = Set.of("avatar", "feedback");
+    private static final Set<String> ALLOWED_BIZ = Set.of("avatar", "feedback", "forum");
 
     @Resource
     private IFdUserService userService;
@@ -79,6 +79,7 @@ public class AppFileController {
             throw new JeecgBootException("上传失败");
         }
 
+        log.info("App文件上传 biz={} path={}", bizPath, savePath);
         UploadFileVO vo = new UploadFileVO();
         vo.setPath(savePath);
         vo.setUrl(buildFileUrl(request, savePath));
@@ -159,6 +160,9 @@ public class AppFileController {
 
     private String buildFileUrl(HttpServletRequest request, String savePath) {
         String normalized = savePath.replace("\\", "/");
+        if (normalized.startsWith("http://") || normalized.startsWith("https://")) {
+            return normalized;
+        }
         return CommonUtils.getBaseUrl(request) + "/user/common/static/" + normalized;
     }
 
