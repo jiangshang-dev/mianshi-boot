@@ -25,10 +25,12 @@ public class ForumPostListVo {
     private boolean pending;
     private String rejectHint;
     private boolean liked;
+    private boolean favored;
     private boolean mine;
     private int viewCount;
     private int likeCount;
     private int replyCount;
+    private int favoriteCount;
     @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     private Date createTime;
 }

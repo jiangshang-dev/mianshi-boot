@@ -21,4 +21,10 @@
             update_time = NOW()
         WHERE id = #{id}
     </update>
+
+    <update id="addFavorite">
+        UPDATE co_forum_post
+        SET favorite_count = GREATEST(IFNULL(favorite_count, 0) + #{delta}, 0)
+        WHERE id = #{id}
+    </update>
 </mapper>

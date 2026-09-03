@@ -178,6 +178,7 @@ CREATE TABLE IF NOT EXISTS `co_forum_post` (
   `view_count` int NOT NULL DEFAULT 0,
   `like_count` int NOT NULL DEFAULT 0,
   `reply_count` int NOT NULL DEFAULT 0,
+  `favorite_count` int NOT NULL DEFAULT 0,
   `last_reply_time` datetime DEFAULT NULL,
   `images` varchar(2048) DEFAULT NULL COMMENT '图片URL，逗号分隔',
   PRIMARY KEY (`id`),
@@ -218,6 +219,19 @@ CREATE TABLE IF NOT EXISTS `co_forum_like` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_co_forum_like` (`user_id`, `target_type`, `target_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='广场点赞';
+
+CREATE TABLE IF NOT EXISTS `co_forum_favorite` (
+  `id` varchar(36) NOT NULL,
+  `create_time` datetime DEFAULT NULL,
+  `post_id` varchar(36) NOT NULL,
+  `user_id` bigint NOT NULL,
+  `title` varchar(200) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_co_forum_fav` (`post_id`, `user_id`),
+  KEY `idx_co_forum_fav_user` (`user_id`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='广场主帖收藏';
+
+-- 已有库如缺收藏表 / favorite_count，再执行 db/mianshi/co_forum_favorite.sql
 
 -- ---------------------------------------------------------------------------
 -- 5. 全局开关与规则（工作台开关 + 积分规则）

@@ -15,6 +15,8 @@ import org.jeecg.modules.mall.entity.CoMallProduct;
 import org.jeecg.modules.mall.service.CoMallOrderService;
 import org.jeecg.modules.mall.service.CoMallProductService;
 import org.jeecg.modules.mall.service.MallTradeService;
+import org.jeecg.modules.mall.util.MallVipPrice;
+import org.apache.commons.lang3.StringUtils;
 import org.jeecg.modules.user.entity.FdUser;
 import org.jeecg.modules.user.service.IFdUserService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,22 +44,26 @@ public class MallAppController {
 
     @Operation(summary = "上架商品")
     @GetMapping("/products")
-    public Result<List<CoMallProduct>> products() {
+    public Result<List<CoMallProduct>> products(@RequestHeader(value = "Authorization", required = false) String authorization) {
+        FdUser user = optionalUser(authorization);
         List<CoMallProduct> list = tradeService.listOnSale();
         for (CoMallProduct item : list) {
             hidePanSecret(item);
+            MallVipPrice.fillDisplay(item, user);
         }
         return Result.OK(list);
     }
 
     @Operation(summary = "商品详情")
     @GetMapping("/products/{id}")
-    public Result<CoMallProduct> product(@PathVariable String id) {
+    public Result<CoMallProduct> product(@PathVariable String id,
+                                         @RequestHeader(value = "Authorization", required = false) String authorization) {
         CoMallProduct product = productService.getById(id);
         if (product == null || product.getStatus() == null || product.getStatus() != 1) {
             return Result.error("商品不存在");
         }
         hidePanSecret(product);
+        MallVipPrice.fillDisplay(product, optionalUser(authorization));
         return Result.OK(product);
     }
 
@@ -68,6 +74,7 @@ public class MallAppController {
         MallMeVO vo = new MallMeVO();
         vo.setUserId(user.getId() == null ? 0L : user.getId());
         vo.setPoints(user.getPoints() == null ? 0L : user.getPoints());
+        vo.setMember(MallVipPrice.isVip(user));
         return Result.OK(vo);
     }
 
@@ -146,6 +153,17 @@ public class MallAppController {
                                        @PathVariable String id) {
         FdUser user = userService.requireActiveUser(authorization);
         return Result.OK(tradeService.confirmReceive(user, id));
+    }
+
+    private FdUser optionalUser(String authorization) {
+        if (StringUtils.isBlank(authorization)) {
+            return null;
+        }
+        try {
+            return userService.requireActiveUser(authorization);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void hidePanSecret(CoMallProduct product) {

@@ -73,6 +73,13 @@ public class BlogAppController {
         return Result.OK(blogAppService.toggleFavorite(id, authorization));
     }
 
+    @Operation(summary = "我收藏的专栏")
+    @GetMapping("/favorites")
+    public Result<List<BlogArticleListVo>> favorites(@RequestHeader("Authorization") String authorization) {
+        log.info("blog favorites");
+        return Result.OK(blogAppService.listFavorites(authorization));
+    }
+
     @Operation(summary = "专栏评论列表")
     @GetMapping("/articles/{id}/comments")
     public Result<List<BlogCommentVo>> comments(@PathVariable String id,

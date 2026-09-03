@@ -125,6 +125,22 @@ public class CoMallProductAdminController extends JeecgController<CoMallProduct,
                 || "pan".equals(entity.getGoodsType())) {
             entity.setMemberDays(0);
         }
+        if (entity.getVipPointsFree() == null) {
+            entity.setVipPointsFree(1);
+        }
+        if (StringUtils.isBlank(entity.getVipCashType())) {
+            entity.setVipCashType("none");
+        }
+        if (!"free".equals(entity.getVipCashType()) && !"discount".equals(entity.getVipCashType())) {
+            entity.setVipCashType("none");
+        }
+        if (entity.getVipDiscountPct() == null) {
+            entity.setVipDiscountPct(80);
+        }
+        if ("discount".equals(entity.getVipCashType())
+                && (entity.getVipDiscountPct() < 1 || entity.getVipDiscountPct() > 99)) {
+            throw new JeecgBootException("会员折扣请填写 1-99，80 表示八折");
+        }
         if ("pan".equals(entity.getGoodsType()) && StringUtils.isBlank(entity.getPanUrl())) {
             throw new JeecgBootException("网盘商品请填写网盘链接");
         }

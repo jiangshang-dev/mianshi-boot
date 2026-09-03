@@ -49,6 +49,7 @@ public class CoForumPost implements Serializable {
     private Integer viewCount;
     private Integer likeCount;
     private Integer replyCount;
+    private Integer favoriteCount;
     @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date lastReplyTime;

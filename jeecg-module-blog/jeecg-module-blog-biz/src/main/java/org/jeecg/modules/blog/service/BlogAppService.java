@@ -213,6 +213,43 @@ public class BlogAppService {
         return vo;
     }
 
+    public List<BlogArticleListVo> listFavorites(String authorization) {
+        settingService.assertEnabled();
+        FdUser user = userService.requireActiveUser(authorization);
+        List<CoBlogFavorite> rows = favoriteService.lambdaQuery()
+                .eq(CoBlogFavorite::getUserId, user.getId())
+                .orderByDesc(CoBlogFavorite::getCreateTime)
+                .list();
+        List<BlogArticleListVo> list = new ArrayList<>();
+        if (rows.isEmpty()) {
+            return list;
+        }
+        List<String> ids = new ArrayList<>();
+        for (CoBlogFavorite row : rows) {
+            if (StringUtils.isNotBlank(row.getArticleId())) {
+                ids.add(row.getArticleId());
+            }
+        }
+        if (ids.isEmpty()) {
+            return list;
+        }
+        List<CoBlogArticle> articles = articleService.listByIds(ids);
+        Map<String, CoBlogArticle> articleMap = new HashMap<>();
+        for (CoBlogArticle article : articles) {
+            articleMap.put(article.getId(), article);
+        }
+        Map<String, String> names = categoryNames();
+        for (CoBlogFavorite row : rows) {
+            CoBlogArticle article = articleMap.get(row.getArticleId());
+            if (article == null || article.getStatus() == null || article.getStatus() != 1) {
+                continue;
+            }
+            list.add(toListVo(article, names));
+        }
+        log.info("专栏收藏列表 user={} size={}", user.getId(), list.size());
+        return list;
+    }
+
     private int recordRead(CoBlogArticle article, FdUser user) {
         CoBlogRead existing = readService.lambdaQuery()
                 .eq(CoBlogRead::getArticleId, article.getId())
@@ -272,7 +309,53 @@ public class BlogAppService {
         if (content.length() <= n) {
             return content;
         }
-        return content.substring(0, n) + "\n\n…";
+        return closePreviewCut(content, n);
+    }
+
+    /**
+     * 按字数截断，但不要切断 Markdown / HTML 图片。
+     * 截断点落在图片里时把整张图补全，App 再锁住下半截。
+     */
+    private static String closePreviewCut(String content, int limit) {
+        if (StringUtils.isBlank(content)) {
+            return "";
+        }
+        int cut = Math.min(Math.max(limit, 1), content.length());
+        if (cut >= content.length()) {
+            return content;
+        }
+        int imgStart = content.lastIndexOf("![", cut);
+        if (imgStart >= 0) {
+            int rb = content.indexOf("](", imgStart);
+            if (rb > imgStart) {
+                int close = content.indexOf(')', rb + 2);
+                if (close < 0 || close >= cut) {
+                    int end = close >= 0 ? close + 1 : findUrlEnd(content, rb + 2);
+                    return content.substring(0, end);
+                }
+            }
+        }
+        int htmlStart = content.lastIndexOf("<img", cut);
+        if (htmlStart >= 0) {
+            int htmlEnd = content.indexOf('>', htmlStart);
+            if (htmlEnd < 0 || htmlEnd >= cut) {
+                int end = htmlEnd >= 0 ? htmlEnd + 1 : content.length();
+                return content.substring(0, end);
+            }
+        }
+        return content.substring(0, cut) + "\n\n…";
+    }
+
+    private static int findUrlEnd(String content, int from) {
+        int i = from;
+        while (i < content.length()) {
+            char c = content.charAt(i);
+            if (c == ')' || c == '"' || Character.isWhitespace(c)) {
+                break;
+            }
+            i++;
+        }
+        return i;
     }
 
     private boolean isActiveMember(FdUser user) {

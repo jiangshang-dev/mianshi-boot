@@ -83,4 +83,17 @@ public class ForumAppController {
                                       @RequestParam String targetType, @RequestParam String targetId) {
         return Result.OK(forumAppService.toggleLike(authorization, targetType, targetId));
     }
+
+    @Operation(summary = "收藏/取消收藏主帖")
+    @PostMapping("/posts/{id}/favorite")
+    public Result<ForumToggleVo> favorite(@RequestHeader("Authorization") String authorization, @PathVariable String id) {
+        return Result.OK(forumAppService.toggleFavorite(authorization, id));
+    }
+
+    @Operation(summary = "我收藏的广场帖")
+    @GetMapping("/favorites")
+    public Result<List<ForumPostListVo>> favorites(@RequestHeader("Authorization") String authorization) {
+        log.info("forum favorites");
+        return Result.OK(forumAppService.listFavorites(authorization));
+    }
 }

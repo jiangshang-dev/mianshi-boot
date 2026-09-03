@@ -1,6 +1,7 @@
 package org.jeecg.modules.mall.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -55,6 +56,18 @@ public class CoMallProduct implements Serializable {
     @Excel(name = "会员天数", width = 10)
     @Schema(description = "虚拟商品兑换会员天数，0表示非会员商品")
     private Integer memberDays;
+    @Schema(description = "1会员积分兑换免费")
+    private Integer vipPointsFree;
+    @Schema(description = "none原价/free免费/discount折扣")
+    private String vipCashType;
+    @Schema(description = "折后百分比，80=八折")
+    private Integer vipDiscountPct;
+    @TableField(exist = false)
+    private Boolean vipActive;
+    @TableField(exist = false)
+    private Integer effectivePointsPrice;
+    @TableField(exist = false)
+    private Integer effectivePriceFen;
     @Schema(description = "网盘链接，仅后台可见，付款后写入订单")
     private String panUrl;
     @Schema(description = "网盘提取码")

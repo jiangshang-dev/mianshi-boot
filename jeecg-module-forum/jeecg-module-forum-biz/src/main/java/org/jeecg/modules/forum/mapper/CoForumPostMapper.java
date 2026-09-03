@@ -13,4 +13,6 @@ public interface CoForumPostMapper extends BaseMapper<CoForumPost> {
     int addLike(@Param("id") String id, @Param("delta") int delta);
 
     int addReply(@Param("id") String id, @Param("delta") int delta);
+
+    int addFavorite(@Param("id") String id, @Param("delta") int delta);
 }

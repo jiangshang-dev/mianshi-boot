@@ -8,4 +8,5 @@ import lombok.Data;
 public class MallMeVO {
     private long points;
     private long userId;
+    private boolean member;
 }

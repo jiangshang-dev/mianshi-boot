@@ -12,6 +12,7 @@ import org.jeecg.modules.mall.entity.CoMallAddress;
 import org.jeecg.modules.mall.entity.CoMallOrder;
 import org.jeecg.modules.mall.entity.CoMallProduct;
 import org.jeecg.modules.mall.util.MallIds;
+import org.jeecg.modules.mall.util.MallVipPrice;
 import org.jeecg.modules.member.api.MemberGrantFacade;
 import org.jeecg.modules.user.entity.FdUser;
 import org.jeecg.modules.user.service.IFdUserService;
@@ -187,45 +188,43 @@ public class MallTradeService {
         }
         int freight = physical ? nvl(product.getFreightFen(), 0) : 0;
         order.setFreightFen(freight);
+        boolean vip = MallVipPrice.isVip(user);
         if (pointsPay) {
-            int unit = nvl(product.getPointsPrice(), 0);
-            if (unit <= 0) {
+            if (!MallVipPrice.pointsFree(product, vip) && nvl(product.getPointsPrice(), 0) <= 0) {
                 throw new JeecgBootException("该商品未设置积分价");
             }
-            int cost = unit * qty;
+            int cost = MallVipPrice.pointsCost(product, vip, qty);
             order.setPointsCost(cost);
             order.setAmountFen(0);
             order.setPayAmountFen(0);
-            pointsFacade.deduct(user.getId(), cost, "mall_pay", order.getId(), "兑换 " + product.getName());
-            occupyStock(product, qty);
-            order.setPayChannel(POINTS);
-            order.setPaidTime(now);
-            if (physical) {
-                order.setStatus(PAID);
-            } else {
-                order.setStatus(RECEIVED);
-                order.setReceiveTime(now);
-                attachPan(order, product);
+            if (cost > 0) {
+                pointsFacade.deduct(user.getId(), cost, "mall_pay", order.getId(), "兑换 " + product.getName());
             }
+            occupyStock(product, qty);
+            markPaid(order, product, physical, now, POINTS);
         } else {
-            int unit = nvl(product.getPriceFen(), 0);
-            if (unit <= 0) {
+            if (!MallVipPrice.cashFree(product, vip) && nvl(product.getPriceFen(), 0) <= 0) {
                 throw new JeecgBootException("该商品未设置现金价");
             }
-            int goods = unit * qty;
+            int goods = MallVipPrice.cashGoodsFen(product, vip, qty);
             order.setPointsCost(0);
             order.setAmountFen(goods);
             order.setPayAmountFen(goods + freight);
             occupyStock(product, qty);
-            order.setPayChannel("manual");
-            order.setStatus(PENDING_PAY);
+            if (goods + freight <= 0) {
+                markPaid(order, product, physical, now, "manual");
+            } else {
+                order.setPayChannel("manual");
+                order.setStatus(PENDING_PAY);
+            }
         }
         orderService.save(order);
         if (RECEIVED.equals(order.getStatus())) {
             fulfillMember(order, product);
         }
-        log.info("下单成功 orderNo={} userId={} pay={} goods={} status={}",
-                order.getOrderNo(), user.getId(), order.getPayType(), order.getGoodsType(), order.getStatus());
+        log.info("下单成功 orderNo={} userId={} vip={} pay={} points={} cash={} status={}",
+                order.getOrderNo(), user.getId(), vip, order.getPayType(),
+                order.getPointsCost(), order.getPayAmountFen(), order.getStatus());
         return order;
     }
 
@@ -390,6 +389,18 @@ public class MallTradeService {
             return PAN;
         }
         return VIRTUAL;
+    }
+
+    private void markPaid(CoMallOrder order, CoMallProduct product, boolean physical, Date now, String channel) {
+        order.setPayChannel(channel);
+        order.setPaidTime(now);
+        if (physical) {
+            order.setStatus(PAID);
+        } else {
+            order.setStatus(RECEIVED);
+            order.setReceiveTime(now);
+            attachPan(order, product);
+        }
     }
 
     private void attachPan(CoMallOrder order, CoMallProduct product) {

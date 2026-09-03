@@ -14,6 +14,7 @@ import org.jeecg.modules.base.moderation.ModerationResult;
 import org.jeecg.modules.forum.dto.ForumPostCreateDTO;
 import org.jeecg.modules.forum.dto.ForumReplyCreateDTO;
 import org.jeecg.modules.forum.entity.CoForumCategory;
+import org.jeecg.modules.forum.entity.CoForumFavorite;
 import org.jeecg.modules.forum.entity.CoForumLike;
 import org.jeecg.modules.forum.entity.CoForumPost;
 import org.jeecg.modules.forum.entity.CoForumReply;
@@ -60,6 +61,7 @@ public class ForumAppService {
     private final CoForumReplyService replyService;
     private final CoForumReplyMapper replyMapper;
     private final CoForumLikeService likeService;
+    private final CoForumFavoriteService favoriteService;
     private final IFdUserService userService;
     private final AliyunContentModerationService moderationService;
     private final ContentAuditPublisher contentAuditPublisher;
@@ -187,10 +189,12 @@ public class ForumAppService {
         vo.setViewCount(nvl(post.getViewCount()));
         vo.setLikeCount(nvl(post.getLikeCount()));
         vo.setReplyCount(nvl(post.getReplyCount()));
+        vo.setFavoriteCount(nvl(post.getFavoriteCount()));
         vo.setCreateTime(post.getCreateTime());
         vo.setPostPoints(0);
         if (me != null) {
             vo.setLiked(liked(me.getId(), CoForumLike.TYPE_POST, post.getId()));
+            vo.setFavored(favored(me.getId(), post.getId()));
             vo.setMine(post.getUserId() != null && post.getUserId().equals(me.getId()));
         }
         List<ForumReplyVo> replyVos = new ArrayList<>();
@@ -369,6 +373,82 @@ public class ForumAppService {
         return vo;
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    public ForumToggleVo toggleFavorite(String authorization, String id) {
+        settingService.assertEnabled();
+        FdUser user = userService.requireActiveUser(authorization);
+        CoForumPost post = postService.getById(id);
+        if (post == null || !visible(post.getStatus(), post.getUserId(), user)) {
+            throw new JeecgBootException("帖子不存在");
+        }
+        CoForumFavorite existing = favoriteService.lambdaQuery()
+                .eq(CoForumFavorite::getPostId, id)
+                .eq(CoForumFavorite::getUserId, user.getId())
+                .one();
+        boolean on;
+        if (existing == null) {
+            CoForumFavorite row = new CoForumFavorite();
+            row.setId(ForumIds.snowflake());
+            row.setCreateTime(new Date());
+            row.setPostId(id);
+            row.setUserId(user.getId());
+            row.setTitle(post.getTitle());
+            favoriteService.save(row);
+            postMapper.addFavorite(id, 1);
+            on = true;
+        } else {
+            favoriteService.removeById(existing.getId());
+            postMapper.addFavorite(id, -1);
+            on = false;
+        }
+        post = postService.getById(id);
+        ForumToggleVo vo = new ForumToggleVo();
+        vo.setOn(on);
+        vo.setCount(nvl(post == null ? null : post.getFavoriteCount()));
+        log.info("广场收藏 post={} user={} on={}", id, user.getId(), on);
+        return vo;
+    }
+
+    public List<ForumPostListVo> listFavorites(String authorization) {
+        settingService.assertEnabled();
+        FdUser me = userService.requireActiveUser(authorization);
+        List<CoForumFavorite> rows = favoriteService.lambdaQuery()
+                .eq(CoForumFavorite::getUserId, me.getId())
+                .orderByDesc(CoForumFavorite::getCreateTime)
+                .list();
+        List<ForumPostListVo> list = new ArrayList<>();
+        if (rows.isEmpty()) {
+            return list;
+        }
+        List<String> ids = new ArrayList<>();
+        for (CoForumFavorite row : rows) {
+            if (StringUtils.isNotBlank(row.getPostId())) {
+                ids.add(row.getPostId());
+            }
+        }
+        if (ids.isEmpty()) {
+            return list;
+        }
+        List<CoForumPost> posts = postService.listByIds(ids);
+        Map<String, CoForumPost> postMap = new HashMap<>();
+        for (CoForumPost post : posts) {
+            postMap.put(post.getId(), post);
+        }
+        Map<String, String> catNames = categoryNames();
+        Map<Long, FdUser> users = loadUsers(posts);
+        for (CoForumFavorite row : rows) {
+            CoForumPost post = postMap.get(row.getPostId());
+            if (post == null || !visible(post.getStatus(), post.getUserId(), me)) {
+                continue;
+            }
+            ForumPostListVo vo = toListVo(post, catNames, users, me);
+            vo.setFavored(true);
+            list.add(vo);
+        }
+        log.info("广场收藏列表 user={} size={}", me.getId(), list.size());
+        return list;
+    }
+
     public void auditPost(String id) {
         CoForumPost post = postService.getById(id);
         if (post == null || post.getStatus() == null || post.getStatus() != CoForumPost.STATUS_PENDING) {
@@ -496,6 +576,13 @@ public class ForumAppService {
                 .count() > 0;
     }
 
+    private boolean favored(Long userId, String postId) {
+        return favoriteService.lambdaQuery()
+                .eq(CoForumFavorite::getUserId, userId)
+                .eq(CoForumFavorite::getPostId, postId)
+                .count() > 0;
+    }
+
     private ForumPostDetailVo toCreatedVo(CoForumPost post, FdUser user, String categoryName,
                                           int awarded, String hint) {
         ForumPostDetailVo vo = new ForumPostDetailVo();
@@ -517,10 +604,12 @@ public class ForumAppService {
         vo.setPending(pending);
         vo.setRejectHint(hint);
         vo.setLiked(false);
+        vo.setFavored(false);
         vo.setMine(true);
         vo.setViewCount(0);
         vo.setLikeCount(0);
         vo.setReplyCount(0);
+        vo.setFavoriteCount(0);
         vo.setPostPoints(awarded);
         vo.setCreateTime(post.getCreateTime());
         vo.setReplies(new ArrayList<>());
@@ -559,9 +648,11 @@ public class ForumAppService {
         vo.setViewCount(nvl(row.getViewCount()));
         vo.setLikeCount(nvl(row.getLikeCount()));
         vo.setReplyCount(nvl(row.getReplyCount()));
+        vo.setFavoriteCount(nvl(row.getFavoriteCount()));
         vo.setCreateTime(row.getCreateTime());
         if (me != null) {
             vo.setLiked(liked(me.getId(), CoForumLike.TYPE_POST, row.getId()));
+            vo.setFavored(favored(me.getId(), row.getId()));
             vo.setMine(row.getUserId() != null && row.getUserId().equals(me.getId()));
         }
         return vo;
