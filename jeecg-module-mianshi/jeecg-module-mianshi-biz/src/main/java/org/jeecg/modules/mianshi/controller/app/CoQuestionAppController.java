@@ -21,6 +21,7 @@ public class CoQuestionAppController {
 
     private final CoQuestionService questionService;
 
+    @Operation(summary = "首页热门题目")
     @GetMapping("/hot")
     public Result<List<QuestionAppVo>> hot(@RequestParam(defaultValue = "8") int limit) {
         return Result.OK(questionService.listHot(limit));
@@ -32,6 +33,7 @@ public class CoQuestionAppController {
         return Result.OK(questionService.search(q));
     }
 
+    @Operation(summary = "题目详情")
     @GetMapping("/{id}")
     public Result<QuestionAppVo> detail(@PathVariable String id) {
         QuestionAppVo vo = questionService.getDetail(id);
@@ -41,6 +43,7 @@ public class CoQuestionAppController {
         return Result.OK(vo);
     }
 
+    @Operation(summary = "分类下题目列表")
     @GetMapping
     public Result<List<QuestionAppVo>> list(@RequestParam String categoryId) {
         if (StringUtils.isBlank(categoryId)) {

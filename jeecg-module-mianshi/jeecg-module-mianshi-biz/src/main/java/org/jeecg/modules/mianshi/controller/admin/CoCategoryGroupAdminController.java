@@ -51,6 +51,7 @@ public class CoCategoryGroupAdminController extends JeecgController<CoCategoryGr
         fillDefaults(entity, true);
         assertNameUnique(entity.getName(), null);
         service.save(entity);
+        service.evictAppCategoryCache();
         return Result.OK("添加成功!");
     }
 
@@ -70,6 +71,7 @@ public class CoCategoryGroupAdminController extends JeecgController<CoCategoryGr
         if (StringUtils.isNotBlank(entity.getName()) && !StringUtils.equals(old.getName(), entity.getName())) {
             service.renameAndCascade(old.getName(), entity.getName());
         }
+        service.evictAppCategoryCache();
         return Result.OK("编辑成功!");
     }
 
@@ -82,6 +84,7 @@ public class CoCategoryGroupAdminController extends JeecgController<CoCategoryGr
             service.assertDeletable(old.getName());
         }
         service.removeById(id);
+        service.evictAppCategoryCache();
         return Result.OK("删除成功!");
     }
 
@@ -96,6 +99,7 @@ public class CoCategoryGroupAdminController extends JeecgController<CoCategoryGr
             }
         }
         service.removeByIds(Arrays.asList(ids.split(",")));
+        service.evictAppCategoryCache();
         return Result.OK("批量删除成功!");
     }
 
@@ -116,7 +120,9 @@ public class CoCategoryGroupAdminController extends JeecgController<CoCategoryGr
 
     @RequestMapping(value = "/importExcel", method = RequestMethod.POST)
     public Result<?> importExcel(HttpServletRequest request, HttpServletResponse response) {
-        return super.importExcel(request, response, CoCategoryGroup.class);
+        Result<?> result = super.importExcel(request, response, CoCategoryGroup.class);
+        service.evictAppCategoryCache();
+        return result;
     }
 
     private void fillDefaults(CoCategoryGroup entity, boolean isAdd) {

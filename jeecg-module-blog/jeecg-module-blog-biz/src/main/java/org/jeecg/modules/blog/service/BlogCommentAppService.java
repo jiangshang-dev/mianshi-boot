@@ -75,7 +75,7 @@ public class BlogCommentAppService {
                 .orderByAsc(CoBlogComment::getCreateTime);
         List<CoBlogComment> rows = commentService.list(qw);
         Map<Long, FdUser> users = loadUsers(rows);
-        List<BlogCommentVo> tree = toTree(rows, users);
+        List<BlogCommentVo> tree = toTree(rows, users, me);
         fillRejectHints(tree, me);
         fillVotes(tree, articleId, me);
         return tree;
@@ -136,7 +136,8 @@ public class BlogCommentAppService {
         enqueueAudit(row.getId());
         Map<Long, FdUser> users = new HashMap<>();
         users.put(user.getId(), user);
-        BlogCommentVo vo = toVo(row, users);
+        BlogCommentVo vo = toVo(row, users, user);
+        vo.setMine(true);
         vo.setHint(ContentAuditMessage.HINT_PENDING);
         vo.setLikeCount(0);
         vo.setDislikeCount(0);
@@ -197,6 +198,24 @@ public class BlogCommentAppService {
         result.setDislikeCount(nvl(fresh == null ? null : fresh.getDislikeCount()));
         result.setMyVote(myVote);
         return result;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteOwn(String authorization, String id) {
+        settingService.assertEnabled();
+        FdUser user = userService.requireActiveUser(authorization);
+        if (StringUtils.isBlank(id)) {
+            throw new JeecgBootException("评论不存在");
+        }
+        CoBlogComment row = commentService.getById(id);
+        if (row == null) {
+            throw new JeecgBootException("评论不存在");
+        }
+        if (row.getUserId() == null || !row.getUserId().equals(user.getId())) {
+            throw new JeecgBootException("只能删除自己的评论");
+        }
+        deleteWithReplies(id);
+        log.info("专栏评论自删 id={} user={} article={}", id, user.getId(), row.getArticleId());
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -300,11 +319,11 @@ public class BlogCommentAppService {
         }
     }
 
-    private List<BlogCommentVo> toTree(List<CoBlogComment> rows, Map<Long, FdUser> users) {
+    private List<BlogCommentVo> toTree(List<CoBlogComment> rows, Map<Long, FdUser> users, FdUser me) {
         Map<String, BlogCommentVo> byId = new HashMap<>();
         List<BlogCommentVo> roots = new ArrayList<>();
         for (CoBlogComment row : rows) {
-            byId.put(row.getId(), toVo(row, users));
+            byId.put(row.getId(), toVo(row, users, me));
         }
         for (CoBlogComment row : rows) {
             BlogCommentVo vo = byId.get(row.getId());
@@ -333,11 +352,12 @@ public class BlogCommentAppService {
         return roots;
     }
 
-    private BlogCommentVo toVo(CoBlogComment row, Map<Long, FdUser> users) {
+    private BlogCommentVo toVo(CoBlogComment row, Map<Long, FdUser> users, FdUser me) {
         BlogCommentVo vo = new BlogCommentVo();
         vo.setId(row.getId());
         vo.setArticleId(row.getArticleId());
         vo.setUserId(row.getUserId());
+        vo.setMine(me != null && row.getUserId() != null && row.getUserId().equals(me.getId()));
         FdUser author = users.get(row.getUserId());
         vo.setNickname(displayName(author));
         vo.setAvatar(author == null ? "" : StringUtils.defaultString(author.getAvatar()));

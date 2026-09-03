@@ -24,5 +24,6 @@ public class BlogCommentVo {
     private Integer dislikeCount;
     private Integer myVote;
     private Integer replyCount;
+    private boolean mine;
     private List<BlogCommentVo> replies = new ArrayList<>();
 }

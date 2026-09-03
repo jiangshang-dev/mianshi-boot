@@ -101,4 +101,11 @@ public class BlogAppController {
                                                  @RequestBody BlogCommentVoteDTO dto) {
         return Result.OK(commentAppService.vote(authorization, dto));
     }
+
+    @Operation(summary = "删除自己的专栏评论")
+    @PostMapping("/comments/{id}/delete")
+    public Result<String> deleteOwnComment(@RequestHeader("Authorization") String authorization, @PathVariable String id) {
+        commentAppService.deleteOwn(authorization, id);
+        return Result.OK("ok");
+    }
 }

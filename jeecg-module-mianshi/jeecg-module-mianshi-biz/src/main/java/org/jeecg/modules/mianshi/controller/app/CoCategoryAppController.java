@@ -1,5 +1,6 @@
 package org.jeecg.modules.mianshi.controller.app;
 
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.modules.mianshi.service.CoCategoryService;
@@ -17,6 +18,7 @@ public class CoCategoryAppController {
 
     private final CoCategoryService categoryService;
 
+    @Operation(summary = "题库分类列表")
     @GetMapping
     public Result<List<CategoryVo>> list() {
         return Result.OK(categoryService.listAppCategories());

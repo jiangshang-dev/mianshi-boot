@@ -1,5 +1,6 @@
 package org.jeecg.modules.mianshi.controller.app;
 
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.modules.mianshi.service.CoInterviewOptionService;
@@ -15,6 +16,7 @@ public class CoInterviewOptionAppController {
 
     private final CoInterviewOptionService optionService;
 
+    @Operation(summary = "AI面试选项")
     @GetMapping
     public Result<AppInterviewOptionsVo> list() {
         return Result.OK(optionService.listAppOptions());

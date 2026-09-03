@@ -14,8 +14,10 @@ import org.jeecg.common.aspect.annotation.AutoLog;
 import org.jeecg.common.system.base.controller.JeecgController;
 import org.jeecg.common.system.query.QueryGenerator;
 import org.jeecg.modules.mianshi.entity.CoCategory;
+import org.jeecg.modules.mianshi.service.CoCategoryGroupService;
 import org.jeecg.modules.mianshi.service.CoCategoryService;
 import org.jeecg.modules.mianshi.util.MianshiIds;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.ModelAndView;
 
@@ -26,6 +28,9 @@ import java.util.Arrays;
 @RestController
 @RequestMapping("/mianshi/category")
 public class CoCategoryAdminController extends JeecgController<CoCategory, CoCategoryService> {
+
+    @Autowired
+    private CoCategoryGroupService categoryGroupService;
 
     @Operation(summary = "题库分类-分页列表")
     @GetMapping("/list")
@@ -55,6 +60,7 @@ public class CoCategoryAdminController extends JeecgController<CoCategory, CoCat
     public Result<String> add(@RequestBody CoCategory entity) {
         fillDefaults(entity, true);
         service.save(entity);
+        categoryGroupService.evictAppCategoryCache();
         return Result.OK("添加成功!");
     }
 
@@ -64,6 +70,7 @@ public class CoCategoryAdminController extends JeecgController<CoCategory, CoCat
     public Result<String> edit(@RequestBody CoCategory entity) {
         fillDefaults(entity, false);
         service.updateById(entity);
+        categoryGroupService.evictAppCategoryCache();
         return Result.OK("编辑成功!");
     }
 
@@ -72,6 +79,7 @@ public class CoCategoryAdminController extends JeecgController<CoCategory, CoCat
     @DeleteMapping("/delete")
     public Result<String> delete(@RequestParam String id) {
         service.removeById(id);
+        categoryGroupService.evictAppCategoryCache();
         return Result.OK("删除成功!");
     }
 
@@ -80,6 +88,7 @@ public class CoCategoryAdminController extends JeecgController<CoCategory, CoCat
     @DeleteMapping("/deleteBatch")
     public Result<String> deleteBatch(@RequestParam String ids) {
         service.removeByIds(Arrays.asList(ids.split(",")));
+        categoryGroupService.evictAppCategoryCache();
         return Result.OK("批量删除成功!");
     }
 
@@ -100,7 +109,9 @@ public class CoCategoryAdminController extends JeecgController<CoCategory, CoCat
 
     @RequestMapping(value = "/importExcel", method = RequestMethod.POST)
     public Result<?> importExcel(HttpServletRequest request, HttpServletResponse response) {
-        return super.importExcel(request, response, CoCategory.class);
+        Result<?> result = super.importExcel(request, response, CoCategory.class);
+        categoryGroupService.evictAppCategoryCache();
+        return result;
     }
 
     private void fillDefaults(CoCategory entity, boolean isAdd) {

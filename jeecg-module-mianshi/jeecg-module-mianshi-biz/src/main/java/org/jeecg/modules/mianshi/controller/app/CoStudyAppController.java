@@ -1,5 +1,6 @@
 package org.jeecg.modules.mianshi.controller.app;
 
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.modules.mianshi.service.CoStudyService;
@@ -19,11 +20,13 @@ public class CoStudyAppController {
 
     private final CoStudyService studyService;
 
+    @Operation(summary = "今日学习统计")
     @GetMapping("/today")
     public Result<TodayStudyVo> today(@RequestParam(required = false) String userId) {
         return Result.OK(studyService.getToday(userId));
     }
 
+    @Operation(summary = "记录浏览题目")
     @PostMapping("/view")
     public Result<TodayStudyVo> view(@RequestBody StudyViewRequest req) {
         String userId = req == null ? null : req.getUserId();

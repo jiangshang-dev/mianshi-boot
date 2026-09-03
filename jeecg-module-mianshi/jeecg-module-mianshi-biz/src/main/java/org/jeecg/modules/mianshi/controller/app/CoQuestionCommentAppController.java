@@ -1,5 +1,6 @@
 package org.jeecg.modules.mianshi.controller.app;
 
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.api.vo.Result;
@@ -24,6 +25,7 @@ public class CoQuestionCommentAppController {
 
     private final CoQuestionCommentService commentService;
 
+    @Operation(summary = "题目评论列表")
     @GetMapping
     public Result<List<CommentAppVo>> list(@RequestParam String questionId,
                                            @RequestParam(required = false) String userId) {
@@ -33,6 +35,7 @@ public class CoQuestionCommentAppController {
         return Result.OK(commentService.listForApp(questionId, userId));
     }
 
+    @Operation(summary = "发表题目评论")
     @PostMapping
     public Result<CommentAppVo> post(@RequestBody CommentPostRequest req) {
         try {
@@ -42,6 +45,7 @@ public class CoQuestionCommentAppController {
         }
     }
 
+    @Operation(summary = "题目评论点赞/踩")
     @PostMapping("/vote")
     public Result<CommentVoteResult> vote(@RequestBody CommentVoteRequest req) {
         try {

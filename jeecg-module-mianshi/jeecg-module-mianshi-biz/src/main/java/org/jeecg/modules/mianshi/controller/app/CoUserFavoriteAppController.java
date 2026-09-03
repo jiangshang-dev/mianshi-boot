@@ -1,6 +1,7 @@
 package org.jeecg.modules.mianshi.controller.app;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.api.vo.Result;
@@ -26,6 +27,7 @@ public class CoUserFavoriteAppController {
 
     private final CoUserFavoriteService favoriteService;
 
+    @Operation(summary = "收藏题目列表")
     @GetMapping
     public Result<List<CoUserFavorite>> list(@RequestParam String userId) {
         if (StringUtils.isBlank(userId)) {
@@ -36,6 +38,7 @@ public class CoUserFavoriteAppController {
                 .orderByDesc(CoUserFavorite::getCreateTime)));
     }
 
+    @Operation(summary = "收藏题目")
     @PostMapping
     public Result<FavoriteToggleVo> add(@RequestBody FavoriteToggleRequest req) {
         if (req == null || StringUtils.isBlank(req.getUserId()) || StringUtils.isBlank(req.getQuestionId())) {
@@ -53,6 +56,7 @@ public class CoUserFavoriteAppController {
         return Result.OK(vo(true, req.getQuestionId()));
     }
 
+    @Operation(summary = "取消收藏题目")
     @DeleteMapping
     public Result<FavoriteToggleVo> remove(@RequestParam String userId, @RequestParam String questionId) {
         if (StringUtils.isBlank(userId) || StringUtils.isBlank(questionId)) {
@@ -64,6 +68,7 @@ public class CoUserFavoriteAppController {
         return Result.OK(vo(false, questionId));
     }
 
+    @Operation(summary = "切换题目收藏")
     @PostMapping("/toggle")
     public Result<FavoriteToggleVo> toggle(@RequestBody FavoriteToggleRequest req) {
         if (req == null || StringUtils.isBlank(req.getUserId()) || StringUtils.isBlank(req.getQuestionId())) {

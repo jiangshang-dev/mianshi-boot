@@ -1,5 +1,6 @@
 package org.jeecg.modules.mianshi.controller.app;
 
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.api.vo.Result;
@@ -22,6 +23,7 @@ public class CoInboxAppController {
 
     private final CoInboxService inboxService;
 
+    @Operation(summary = "站内信列表")
     @GetMapping("/list")
     public Result<List<CoInboxItemVo>> list(@RequestParam String userId) {
         if (StringUtils.isBlank(userId)) {
@@ -30,6 +32,7 @@ public class CoInboxAppController {
         return Result.OK(inboxService.listForUser(userId));
     }
 
+    @Operation(summary = "站内信未读数")
     @GetMapping("/unreadCount")
     public Result<Integer> unreadCount(@RequestParam String userId) {
         if (StringUtils.isBlank(userId)) {
@@ -38,6 +41,7 @@ public class CoInboxAppController {
         return Result.OK(inboxService.unreadCount(userId));
     }
 
+    @Operation(summary = "标记站内信已读")
     @PostMapping("/read")
     public Result<String> read(@RequestBody Map<String, String> body) {
         String userId = body == null ? "" : body.get("userId");
@@ -46,6 +50,7 @@ public class CoInboxAppController {
         return Result.OK("ok");
     }
 
+    @Operation(summary = "站内信全部已读")
     @PostMapping("/readAll")
     public Result<String> readAll(@RequestBody Map<String, String> body) {
         String userId = body == null ? "" : body.get("userId");
