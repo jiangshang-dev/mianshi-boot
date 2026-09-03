@@ -28,9 +28,11 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -91,6 +93,22 @@ public class CoBlogCommentAdminController extends JeecgController<CoBlogComment,
         return Result.OK("批量删除成功!");
     }
 
+    @Operation(summary = "专栏评论-按文章树形")
+    @GetMapping("/tree")
+    public Result<List<CoBlogComment>> tree(@RequestParam String articleId) {
+        if (StringUtils.isBlank(articleId)) {
+            return Result.error("文章不能为空");
+        }
+        List<CoBlogComment> rows = service.lambdaQuery()
+                .eq(CoBlogComment::getArticleId, articleId)
+                .orderByAsc(CoBlogComment::getCreateTime)
+                .list();
+        fillExtras(rows);
+        List<CoBlogComment> tree = buildTree(rows);
+        log.info("专栏评论树 articleId={} size={}", articleId, rows.size());
+        return Result.OK(tree);
+    }
+
     @Operation(summary = "专栏评论-详情")
     @GetMapping("/queryById")
     public Result<CoBlogComment> queryById(@RequestParam String id) {
@@ -100,6 +118,36 @@ public class CoBlogCommentAdminController extends JeecgController<CoBlogComment,
         }
         fillExtras(List.of(entity));
         return Result.OK(entity);
+    }
+
+    private List<CoBlogComment> buildTree(List<CoBlogComment> rows) {
+        Map<String, CoBlogComment> map = new LinkedHashMap<>();
+        for (CoBlogComment row : rows) {
+            row.setChildren(new ArrayList<>());
+            map.put(row.getId(), row);
+        }
+        List<CoBlogComment> roots = new ArrayList<>();
+        for (CoBlogComment row : rows) {
+            String parentId = row.getParentId();
+            CoBlogComment parent = StringUtils.isBlank(parentId) ? null : map.get(parentId);
+            if (parent == null) {
+                roots.add(row);
+            } else {
+                parent.getChildren().add(row);
+            }
+        }
+        fillDepth(roots, 1);
+        return roots;
+    }
+
+    private void fillDepth(List<CoBlogComment> nodes, int depth) {
+        if (nodes == null || nodes.isEmpty()) {
+            return;
+        }
+        for (CoBlogComment node : nodes) {
+            node.setDepth(depth);
+            fillDepth(node.getChildren(), depth + 1);
+        }
     }
 
     private void fillExtras(List<CoBlogComment> rows) {

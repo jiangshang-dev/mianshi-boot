@@ -10,6 +10,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import java.io.Serializable;
 import java.util.Date;
+import java.util.List;
 
 @Data
 @TableName("co_blog_comment")
@@ -43,4 +44,8 @@ public class CoBlogComment implements Serializable {
     private String rejectReason;
     private Integer likeCount;
     private Integer dislikeCount;
+    @TableField(exist = false)
+    private Integer depth;
+    @TableField(exist = false)
+    private List<CoBlogComment> children;
 }

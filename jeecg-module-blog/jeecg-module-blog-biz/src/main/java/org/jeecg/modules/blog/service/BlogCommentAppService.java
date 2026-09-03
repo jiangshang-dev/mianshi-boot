@@ -78,6 +78,7 @@ public class BlogCommentAppService {
         List<BlogCommentVo> tree = toTree(rows, users, me);
         fillRejectHints(tree, me);
         fillVotes(tree, articleId, me);
+        log.info("专栏评论列表 article={} user={} rows={} roots={}", articleId, me == null ? "guest" : me.getId(), rows.size(), tree.size());
         return tree;
     }
 
@@ -327,29 +328,30 @@ public class BlogCommentAppService {
         }
         for (CoBlogComment row : rows) {
             BlogCommentVo vo = byId.get(row.getId());
-            if (StringUtils.isBlank(row.getParentId()) || row.getId().equals(row.getRootId())) {
+            if (StringUtils.isBlank(row.getParentId())) {
                 roots.add(vo);
+                continue;
+            }
+            BlogCommentVo parent = byId.get(row.getParentId());
+            if (parent != null) {
+                ensureReplies(parent).add(vo);
+                continue;
+            }
+            BlogCommentVo root = byId.get(StringUtils.defaultIfBlank(row.getRootId(), row.getParentId()));
+            if (root != null && !root.getId().equals(vo.getId())) {
+                ensureReplies(root).add(vo);
             } else {
-                BlogCommentVo parent = byId.get(row.getParentId());
-                if (parent != null) {
-                    if (parent.getReplies() == null) {
-                        parent.setReplies(new ArrayList<>());
-                    }
-                    parent.getReplies().add(vo);
-                } else {
-                    BlogCommentVo root = byId.get(StringUtils.defaultIfBlank(row.getRootId(), row.getParentId()));
-                    if (root != null) {
-                        if (root.getReplies() == null) {
-                            root.setReplies(new ArrayList<>());
-                        }
-                        root.getReplies().add(vo);
-                    } else {
-                        roots.add(vo);
-                    }
-                }
+                roots.add(vo);
             }
         }
         return roots;
+    }
+
+    private static List<BlogCommentVo> ensureReplies(BlogCommentVo vo) {
+        if (vo.getReplies() == null) {
+            vo.setReplies(new ArrayList<>());
+        }
+        return vo.getReplies();
     }
 
     private BlogCommentVo toVo(CoBlogComment row, Map<Long, FdUser> users, FdUser me) {

@@ -84,7 +84,9 @@ public class BlogAppController {
     @GetMapping("/articles/{id}/comments")
     public Result<List<BlogCommentVo>> comments(@PathVariable String id,
                                                 @RequestHeader(value = "Authorization", required = false) String authorization) {
-        return Result.OK(commentAppService.list(id, authorization));
+        List<BlogCommentVo> list = commentAppService.list(id, authorization);
+        log.info("专栏评论查询 article={} size={}", id, list.size());
+        return Result.OK(list);
     }
 
     @Operation(summary = "发表专栏评论")
