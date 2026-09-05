@@ -52,6 +52,9 @@ public class CoMallProduct implements Serializable {
     private Integer stock;
     private Integer soldCount;
     private String iapProductId;
+    @TableField(exist = false)
+    @Schema(description = "consumable / nonrenew_sub，按商品形态推断")
+    private String iapType;
     private String virtualHint;
     @Excel(name = "会员天数", width = 10)
     @Schema(description = "虚拟商品兑换会员天数，0表示非会员商品")

@@ -8,8 +8,11 @@ import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.modules.pay.config.HuaweiIapProperties;
+import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -77,11 +80,7 @@ public class HuaweiIapJwtGenerator {
         if (cached != null) {
             return cached;
         }
-        Path path = Path.of(properties.getPrivateKeyPath());
-        if (!Files.isRegularFile(path)) {
-            throw new JeecgBootException("华为 IAP 私钥文件不存在: " + path.getFileName());
-        }
-        String pem = Files.readString(path, StandardCharsets.UTF_8)
+        String pem = readPem(properties.getPrivateKeyPath())
                 .replace("-----BEGIN PRIVATE KEY-----", "")
                 .replace("-----END PRIVATE KEY-----", "")
                 .replaceAll("\\s+", "");
@@ -89,7 +88,32 @@ public class HuaweiIapJwtGenerator {
         KeyFactory factory = KeyFactory.getInstance("EC");
         ECPrivateKey key = (ECPrivateKey) factory.generatePrivate(new PKCS8EncodedKeySpec(pkcs8));
         cachedKey.compareAndSet(null, key);
-        log.info("已加载华为 IAP 私钥 kid={}", properties.getKeyId());
+        log.info("已加载华为 IAP 私钥 kid={} from={}", properties.getKeyId(), properties.getPrivateKeyPath());
         return cachedKey.get();
+    }
+
+    private static String readPem(String location) throws Exception {
+        if (StringUtils.isBlank(location)) {
+            throw new JeecgBootException("华为 IAP 私钥路径为空");
+        }
+        String trimmed = location.trim();
+        if (trimmed.startsWith("classpath:") || trimmed.startsWith("file:")) {
+            return readResource(trimmed);
+        }
+        Path path = Path.of(trimmed);
+        if (Files.isRegularFile(path)) {
+            return Files.readString(path, StandardCharsets.UTF_8);
+        }
+        return readResource("classpath:" + trimmed);
+    }
+
+    private static String readResource(String location) throws Exception {
+        Resource resource = new DefaultResourceLoader().getResource(location);
+        if (!resource.exists()) {
+            throw new JeecgBootException("华为 IAP 私钥不存在: " + location);
+        }
+        try (InputStream in = resource.getInputStream()) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 }

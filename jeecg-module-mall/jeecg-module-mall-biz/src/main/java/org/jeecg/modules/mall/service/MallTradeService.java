@@ -4,16 +4,19 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.exception.JeecgBootException;
+import org.jeecg.common.util.IdGeneratorUtil;
 import org.jeecg.modules.mall.api.PointsFacade;
+import org.jeecg.modules.mall.dto.MallIapVerifyDTO;
 import org.jeecg.modules.mall.dto.MallOrderCreateDTO;
 import org.jeecg.modules.mall.dto.MallShipDTO;
 import org.jeecg.modules.mall.dto.PointsAdjustDTO;
 import org.jeecg.modules.mall.entity.CoMallAddress;
 import org.jeecg.modules.mall.entity.CoMallOrder;
 import org.jeecg.modules.mall.entity.CoMallProduct;
-import org.jeecg.modules.mall.util.MallIds;
 import org.jeecg.modules.mall.util.MallVipPrice;
 import org.jeecg.modules.member.api.MemberGrantFacade;
+import org.jeecg.modules.pay.api.IapPayFacade;
+import org.jeecg.modules.pay.api.IapPurchaseSnapshot;
 import org.jeecg.modules.user.entity.FdUser;
 import org.jeecg.modules.user.service.IFdUserService;
 import org.springframework.beans.factory.ObjectProvider;
@@ -46,6 +49,7 @@ public class MallTradeService {
     private final PointsFacade pointsFacade;
     private final IFdUserService userService;
     private final ObjectProvider<MemberGrantFacade> memberGrant;
+    private final ObjectProvider<IapPayFacade> iapPay;
 
     public List<CoMallProduct> listOnSale() {
         return productService.lambdaQuery()
@@ -120,7 +124,7 @@ public class MallTradeService {
             throw new JeecgBootException("地址不存在");
         }
         if (isAdd) {
-            row.setId(MallIds.snowflake());
+            row.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
             row.setCreateTime(now);
         }
         row.setUserId(userId);
@@ -162,16 +166,26 @@ public class MallTradeService {
         boolean physical = PHYSICAL.equals(product.getGoodsType());
         String payType = resolvePayType(product, dto);
         boolean pointsPay = POINTS.equals(payType);
+        if (!pointsPay) {
+            CoMallOrder pending = findPendingCash(user.getId(), product.getId());
+            if (pending != null) {
+                closeExtraPendings(user.getId(), product.getId(), pending.getId());
+                fillIapMeta(pending, product);
+                log.info("复用待支付订单 orderNo={} userId={} product={}",
+                        pending.getOrderNo(), user.getId(), product.getId());
+                return pending;
+            }
+        }
         CoMallAddress address = null;
         if (physical) {
             address = resolveAddress(user.getId(), dto.getAddressId());
         }
         Date now = new Date();
         CoMallOrder order = new CoMallOrder();
-        order.setId(MallIds.snowflake());
+        order.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
         order.setCreateTime(now);
         order.setUpdateTime(now);
-        order.setOrderNo("M" + MallIds.snowflake());
+        order.setOrderNo("M" + IdGeneratorUtil.getSnowflakeNextIdStr());
         order.setUserId(user.getId());
         order.setProductId(product.getId());
         order.setProductName(product.getName());
@@ -214,7 +228,8 @@ public class MallTradeService {
             if (goods + freight <= 0) {
                 markPaid(order, product, physical, now, "manual");
             } else {
-                order.setPayChannel("manual");
+                order.setPayChannel("huawei_iap");
+                order.setIapProductId(product.getIapProductId());
                 order.setStatus(PENDING_PAY);
             }
         }
@@ -222,10 +237,65 @@ public class MallTradeService {
         if (RECEIVED.equals(order.getStatus())) {
             fulfillMember(order, product);
         }
+        fillIapMeta(order, product);
         log.info("下单成功 orderNo={} userId={} vip={} pay={} points={} cash={} status={}",
                 order.getOrderNo(), user.getId(), vip, order.getPayType(),
                 order.getPointsCost(), order.getPayAmountFen(), order.getStatus());
         return order;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public CoMallOrder payByIap(FdUser user, String orderId, MallIapVerifyDTO dto) {
+        CoMallOrder order = mustOwn(user.getId(), orderId);
+        return settleIap(user, order, dto);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public CoMallOrder payByIapRestore(FdUser user, MallIapVerifyDTO dto) {
+        IapPayFacade facade = requireIap();
+        IapPurchaseSnapshot snap = facade.verifyPurchase(
+                dto == null ? null : dto.getJwsPurchaseOrder(),
+                dto == null ? null : dto.getPurchaseData(),
+                dto == null ? null : dto.getProductId());
+        CoMallOrder byToken = findByPurchaseToken(snap.getPurchaseToken());
+        if (byToken != null) {
+            if (!user.getId().equals(byToken.getUserId())) {
+                throw new JeecgBootException("该购买已绑定其他账号");
+            }
+            fillIapMeta(byToken, productService.getById(byToken.getProductId()));
+            return byToken;
+        }
+        CoMallProduct product = findProductByIapId(snap.getProductId());
+        if (product == null) {
+            throw new JeecgBootException("非商城商品");
+        }
+        CoMallOrder pending = findPendingCash(user.getId(), product.getId());
+        if (pending == null) {
+            throw new JeecgBootException("没有待支付订单");
+        }
+        return settleIap(user, pending, dto);
+    }
+
+    public void fillIapMeta(CoMallOrder order, CoMallProduct product) {
+        if (order == null) {
+            return;
+        }
+        CoMallProduct src = product != null ? product : productService.getById(order.getProductId());
+        if (src == null) {
+            return;
+        }
+        if (StringUtils.isBlank(order.getIapProductId())) {
+            order.setIapProductId(src.getIapProductId());
+        }
+        order.setIapType(iapTypeOf(src));
+        src.setIapType(iapTypeOf(src));
+    }
+
+    public static String iapTypeOf(CoMallProduct product) {
+        if (product != null && VIRTUAL.equals(product.getGoodsType()) && nvl(product.getMemberDays(), 0) > 0) {
+            return "nonrenew_sub";
+        }
+        return "consumable";
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -351,10 +421,10 @@ public class MallTradeService {
         }
         if (dto.getAmount() > 0) {
             pointsFacade.add(user.getId(), dto.getAmount(), "admin_adjust",
-                    MallIds.snowflake(), StringUtils.defaultIfBlank(dto.getRemark(), "后台调账"));
+                    IdGeneratorUtil.getSnowflakeNextIdStr(), StringUtils.defaultIfBlank(dto.getRemark(), "后台调账"));
         } else {
             pointsFacade.deduct(user.getId(), -dto.getAmount(), "admin_adjust",
-                    MallIds.snowflake(), StringUtils.defaultIfBlank(dto.getRemark(), "后台调账"));
+                    IdGeneratorUtil.getSnowflakeNextIdStr(), StringUtils.defaultIfBlank(dto.getRemark(), "后台调账"));
         }
         log.info("积分调账 userId={} amount={}", dto.getUserId(), dto.getAmount());
     }
@@ -389,6 +459,113 @@ public class MallTradeService {
             return PAN;
         }
         return VIRTUAL;
+    }
+
+    private CoMallOrder settleIap(FdUser user, CoMallOrder order, MallIapVerifyDTO dto) {
+        if (RECEIVED.equals(order.getStatus()) || PAID.equals(order.getStatus()) || SHIPPED.equals(order.getStatus())) {
+            fillIapMeta(order, productService.getById(order.getProductId()));
+            return order;
+        }
+        if (!PENDING_PAY.equals(order.getStatus())) {
+            throw new JeecgBootException("当前订单不能支付");
+        }
+        IapPayFacade facade = requireIap();
+        IapPurchaseSnapshot snap = facade.verifyPurchase(
+                dto == null ? null : dto.getJwsPurchaseOrder(),
+                dto == null ? null : dto.getPurchaseData(),
+                dto == null ? null : dto.getProductId());
+        CoMallProduct product = productService.getById(order.getProductId());
+        if (product == null) {
+            throw new JeecgBootException("商品不存在");
+        }
+        if (StringUtils.isBlank(product.getIapProductId())) {
+            throw new JeecgBootException("该商品未配置华为支付");
+        }
+        if (!product.getIapProductId().equals(snap.getProductId())) {
+            throw new JeecgBootException("支付商品与订单不一致");
+        }
+        CoMallOrder byToken = findByPurchaseToken(snap.getPurchaseToken());
+        if (byToken != null) {
+            if (!user.getId().equals(byToken.getUserId())) {
+                throw new JeecgBootException("该购买已绑定其他账号");
+            }
+            fillIapMeta(byToken, productService.getById(byToken.getProductId()));
+            return byToken;
+        }
+        Date now = new Date();
+        order.setIapProductId(product.getIapProductId());
+        order.setIapOrderId(snap.getPurchaseOrderId());
+        order.setIapPurchaseToken(snap.getPurchaseToken());
+        markPaid(order, product, PHYSICAL.equals(order.getGoodsType()), now, "huawei_iap");
+        if (!PHYSICAL.equals(order.getGoodsType())) {
+            fulfillMember(order, product);
+        }
+        orderService.updateById(order);
+        facade.confirmShipped(snap.getPurchaseOrderId(), snap.getPurchaseToken());
+        fillIapMeta(order, product);
+        log.info("商城 IAP 验单成功 orderNo={} iapOrder={} userId={}",
+                order.getOrderNo(), snap.getPurchaseOrderId(), user.getId());
+        return order;
+    }
+
+    private IapPayFacade requireIap() {
+        IapPayFacade facade = iapPay.getIfAvailable();
+        if (facade == null) {
+            throw new JeecgBootException("华为支付未启用");
+        }
+        return facade;
+    }
+
+    private void closeExtraPendings(Long userId, String productId, String keepId) {
+        List<CoMallOrder> extras = orderService.lambdaQuery()
+                .eq(CoMallOrder::getUserId, userId)
+                .eq(CoMallOrder::getProductId, productId)
+                .eq(CoMallOrder::getPayType, CASH)
+                .eq(CoMallOrder::getStatus, PENDING_PAY)
+                .ne(CoMallOrder::getId, keepId)
+                .list();
+        Date now = new Date();
+        for (CoMallOrder extra : extras) {
+            restoreStock(extra);
+            extra.setStatus(CANCELLED);
+            extra.setCancelTime(now);
+            extra.setUpdateTime(now);
+            extra.setAdminRemark("合并重复待支付订单");
+            orderService.updateById(extra);
+            log.info("关闭重复待支付订单 orderNo={}", extra.getOrderNo());
+        }
+    }
+
+    private CoMallOrder findPendingCash(Long userId, String productId) {
+        return orderService.lambdaQuery()
+                .eq(CoMallOrder::getUserId, userId)
+                .eq(CoMallOrder::getProductId, productId)
+                .eq(CoMallOrder::getPayType, CASH)
+                .eq(CoMallOrder::getStatus, PENDING_PAY)
+                .orderByAsc(CoMallOrder::getCreateTime)
+                .last("LIMIT 1")
+                .one();
+    }
+
+    private CoMallOrder findByPurchaseToken(String token) {
+        if (StringUtils.isBlank(token)) {
+            return null;
+        }
+        return orderService.lambdaQuery()
+                .eq(CoMallOrder::getIapPurchaseToken, token)
+                .last("LIMIT 1")
+                .one();
+    }
+
+    private CoMallProduct findProductByIapId(String iapProductId) {
+        if (StringUtils.isBlank(iapProductId)) {
+            return null;
+        }
+        return productService.lambdaQuery()
+                .eq(CoMallProduct::getIapProductId, iapProductId)
+                .eq(CoMallProduct::getStatus, 1)
+                .last("LIMIT 1")
+                .one();
     }
 
     private void markPaid(CoMallOrder order, CoMallProduct product, boolean physical, Date now, String channel) {

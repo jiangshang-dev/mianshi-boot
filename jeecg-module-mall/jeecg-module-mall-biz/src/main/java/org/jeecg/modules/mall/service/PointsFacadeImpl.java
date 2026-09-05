@@ -4,10 +4,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.exception.JeecgBootException;
+import org.jeecg.common.util.IdGeneratorUtil;
 import org.jeecg.modules.mall.api.PointsFacade;
 import org.jeecg.modules.mall.api.PointsLedgerItem;
 import org.jeecg.modules.mall.entity.CoPointsLedger;
-import org.jeecg.modules.mall.util.MallIds;
 import org.jeecg.modules.user.entity.FdUser;
 import org.jeecg.modules.user.service.IFdUserService;
 import org.springframework.stereotype.Service;
@@ -141,7 +141,7 @@ public class PointsFacadeImpl implements PointsFacade {
 
     private void saveLedger(Long userId, int change, int after, String bizType, String bizId, String remark) {
         CoPointsLedger row = new CoPointsLedger();
-        row.setId(MallIds.snowflake());
+        row.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
         row.setCreateTime(new Date());
         row.setUserId(userId);
         row.setChangeAmount(change);

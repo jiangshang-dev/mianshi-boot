@@ -1,16 +1,13 @@
 package org.jeecg.modules.blog.service;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.exception.JeecgBootException;
-import org.jeecg.modules.base.moderation.AliyunContentModerationService;
-import org.jeecg.modules.base.moderation.ContentAuditMessage;
-import org.jeecg.modules.base.moderation.ContentAuditPublisher;
-import org.jeecg.modules.base.moderation.ModerationResult;
+import org.jeecg.modules.base.mq.MessageEntity;
+import org.jeecg.modules.base.mq.MqProducer;
 import org.jeecg.modules.blog.dto.BlogCommentPostDTO;
 import org.jeecg.modules.blog.dto.BlogCommentVoteDTO;
 import org.jeecg.modules.blog.entity.CoBlogArticle;
@@ -26,8 +23,6 @@ import org.jeecg.modules.user.entity.FdUser;
 import org.jeecg.modules.user.service.IFdUserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
@@ -53,10 +48,10 @@ public class BlogCommentAppService {
     private final CoBlogArticleMapper articleMapper;
     private final CoBlogCommentService commentService;
     private final CoBlogCommentVoteMapper voteMapper;
-    private final AliyunContentModerationService moderationService;
-    private final ContentAuditPublisher contentAuditPublisher;
+    private final MqProducer producer;
     private final IFdUserService userService;
 
+    /** 专栏评论树：公开全可见，自己的待审/拒绝仅自己可见。 */
     public List<BlogCommentVo> list(String articleId, String authorization) {
         settingService.assertEnabled();
         if (StringUtils.isBlank(articleId)) {
@@ -82,6 +77,7 @@ public class BlogCommentAppService {
         return tree;
     }
 
+    /** 发评论：落库 pending 后发 MQ。 */
     @Transactional(rollbackFor = Exception.class)
     public BlogCommentVo post(String articleId, String authorization, BlogCommentPostDTO dto) {
         settingService.assertEnabled();
@@ -93,7 +89,7 @@ public class BlogCommentAppService {
         if (article == null || article.getStatus() == null || article.getStatus() != 1) {
             throw new JeecgBootException("文章不存在");
         }
-        if (dto == null || StringUtils.isBlank(dto.getContent())) {
+        if (dto == null || StrUtil.isBlank(dto.getContent())) {
             throw new JeecgBootException("请填写评论内容");
         }
         String content = dto.getContent().trim();
@@ -101,7 +97,7 @@ public class BlogCommentAppService {
             throw new JeecgBootException("评论最多 " + MAX_CONTENT_LEN + " 字");
         }
         CoBlogComment parent = null;
-        if (StringUtils.isNotBlank(dto.getParentId())) {
+        if (StrUtil.isNotBlank(dto.getParentId())) {
             parent = commentService.getById(dto.getParentId());
             if (parent == null || !articleId.equals(parent.getArticleId())) {
                 throw new JeecgBootException("回复的评论不存在");
@@ -133,13 +129,13 @@ public class BlogCommentAppService {
             row.setRootId(row.getId());
             commentService.updateById(row);
         }
-        log.info("专栏评论 id={} article={} user={} status=pending", row.getId(), articleId, user.getId());
-        enqueueAudit(row.getId());
+        producer.producer(MessageEntity.MessageType.BLOG_COMMENT, row.getId(), row.getContent());
+
         Map<Long, FdUser> users = new HashMap<>();
         users.put(user.getId(), user);
         BlogCommentVo vo = toVo(row, users, user);
         vo.setMine(true);
-        vo.setHint(ContentAuditMessage.HINT_PENDING);
+        vo.setHint(MessageEntity.HINT_PENDING);
         vo.setLikeCount(0);
         vo.setDislikeCount(0);
         vo.setMyVote(0);
@@ -147,6 +143,7 @@ public class BlogCommentAppService {
         return vo;
     }
 
+    /** 赞/踩，再点一次取消。 */
     @Transactional(rollbackFor = Exception.class)
     public BlogCommentVoteVo vote(String authorization, BlogCommentVoteDTO dto) {
         settingService.assertEnabled();
@@ -201,6 +198,7 @@ public class BlogCommentAppService {
         return result;
     }
 
+    /** 删除自己的评论（含子回复）。 */
     @Transactional(rollbackFor = Exception.class)
     public void deleteOwn(String authorization, String id) {
         settingService.assertEnabled();
@@ -219,6 +217,7 @@ public class BlogCommentAppService {
         log.info("专栏评论自删 id={} user={} article={}", id, user.getId(), row.getArticleId());
     }
 
+    /** 后台/自删共用：删本条及子孙，并回扣文章评论数。 */
     @Transactional(rollbackFor = Exception.class)
     public void deleteWithReplies(String id) {
         if (StringUtils.isBlank(id)) {
@@ -260,55 +259,6 @@ public class BlogCommentAppService {
         commentService.removeByIds(ids);
         if (publicCount > 0 && StringUtils.isNotBlank(row.getArticleId())) {
             articleMapper.addComment(row.getArticleId(), -publicCount);
-        }
-    }
-
-    public void auditComment(String id) {
-        CoBlogComment row = commentService.getById(id);
-        if (row == null || row.getStatus() == null || row.getStatus() != CoBlogComment.STATUS_PENDING) {
-            return;
-        }
-        ModerationResult moderate = moderationService.moderate(StringUtils.defaultString(row.getContent()));
-        if (moderate.isReject()) {
-            String reason = readableRejectReason(moderate);
-            row.setStatus(CoBlogComment.STATUS_REJECTED);
-            row.setRejectReason(reason);
-            row.setUpdateTime(new Date());
-            commentService.updateById(row);
-            if (row.getUserId() != null) {
-                guardService.onRejected(row.getUserId(), reason);
-            }
-            log.info("专栏评论审核拒绝 id={}", id);
-            return;
-        }
-        row.setStatus(CoBlogComment.STATUS_PUBLIC);
-        row.setRejectReason(null);
-        row.setUpdateTime(new Date());
-        commentService.updateById(row);
-        if (StringUtils.isNotBlank(row.getArticleId())) {
-            articleMapper.addComment(row.getArticleId(), 1);
-        }
-        log.info("专栏评论审核通过 id={}", id);
-    }
-
-    private void enqueueAudit(String id) {
-        Runnable task = () -> {
-            try {
-                contentAuditPublisher.submit(ContentAuditMessage.BLOG_COMMENT, id);
-            } catch (Exception e) {
-                log.warn("专栏评论审核入队失败，改为同步 id={}", id, e);
-                auditComment(id);
-            }
-        };
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    task.run();
-                }
-            });
-        } else {
-            task.run();
         }
     }
 
@@ -425,7 +375,7 @@ public class BlogCommentAppService {
                 if (vo.getStatus() == CoBlogComment.STATUS_REJECTED) {
                     vo.setHint(guardService.hintForExisting(me.getId(), vo.getRejectReason()));
                 } else if (vo.getStatus() == CoBlogComment.STATUS_PENDING) {
-                    vo.setHint(ContentAuditMessage.HINT_PENDING);
+                    vo.setHint(MessageEntity.HINT_PENDING);
                 }
             }
             fillRejectHints(vo.getReplies(), me);
@@ -495,25 +445,6 @@ public class BlogCommentAppService {
             return "用户";
         }
         return StringUtils.defaultIfBlank(user.getNickname(), StringUtils.defaultIfBlank(user.getUsername(), "用户"));
-    }
-
-    private static String readableRejectReason(ModerationResult moderate) {
-        String raw = moderate == null ? null : moderate.getReason();
-        if (StringUtils.isBlank(raw)) {
-            return "内容不符合社区规范";
-        }
-        String trimmed = raw.trim();
-        if (trimmed.startsWith("{")) {
-            try {
-                JSONObject obj = JSON.parseObject(trimmed);
-                String tips = StringUtils.defaultIfBlank(obj.getString("riskTips"), obj.getString("riskWords"));
-                if (StringUtils.isNotBlank(tips)) {
-                    return "内容包含违规信息（" + tips + "）";
-                }
-            } catch (Exception ignored) {
-            }
-        }
-        return trimmed;
     }
 
     private static String formatTime(Date date) {

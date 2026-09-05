@@ -7,10 +7,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.exception.JeecgBootException;
-import org.jeecg.modules.base.moderation.AliyunContentModerationService;
-import org.jeecg.modules.base.moderation.ContentAuditMessage;
-import org.jeecg.modules.base.moderation.ContentAuditPublisher;
-import org.jeecg.modules.base.moderation.ModerationResult;
+import org.jeecg.modules.base.mq.MessageEntity;
+import org.jeecg.modules.base.mq.MqProducer;
 import org.jeecg.modules.forum.dto.ForumPostCreateDTO;
 import org.jeecg.modules.forum.dto.ForumReplyCreateDTO;
 import org.jeecg.modules.forum.entity.CoForumCategory;
@@ -25,16 +23,11 @@ import org.jeecg.modules.forum.vo.ForumCategoryVo;
 import org.jeecg.modules.forum.vo.ForumPostDetailVo;
 import org.jeecg.modules.forum.vo.ForumPostListVo;
 import org.jeecg.modules.forum.vo.ForumReplyVo;
-import org.jeecg.modules.forum.vo.ForumSettingVo;
 import org.jeecg.modules.forum.vo.ForumToggleVo;
-import org.jeecg.modules.mall.api.PointsFacade;
 import org.jeecg.modules.user.entity.FdUser;
 import org.jeecg.modules.user.service.IFdUserService;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -63,10 +56,9 @@ public class ForumAppService {
     private final CoForumLikeService likeService;
     private final CoForumFavoriteService favoriteService;
     private final IFdUserService userService;
-    private final AliyunContentModerationService moderationService;
-    private final ContentAuditPublisher contentAuditPublisher;
-    private final ObjectProvider<PointsFacade> pointsFacade;
+    private final MqProducer producer;
 
+    /** 广场话题列表。 */
     public List<ForumCategoryVo> categories() {
         settingService.assertEnabled();
         List<CoForumCategory> rows = categoryService.lambdaQuery()
@@ -84,6 +76,7 @@ public class ForumAppService {
         return list;
     }
 
+    /** 帖子分页，自己的待审/拒绝帖可见。 */
     public IPage<ForumPostListVo> posts(String categoryId, Integer pageNo, Integer pageSize, String sort,
                                         String keyword, String authorization) {
         settingService.assertEnabled();
@@ -126,6 +119,7 @@ public class ForumAppService {
         return out;
     }
 
+    /** 帖子详情 + 回帖，浏览数 +1。 */
     @Transactional(rollbackFor = Exception.class)
     public ForumPostDetailVo detail(String id, String authorization) {
         settingService.assertEnabled();
@@ -183,7 +177,7 @@ public class ForumAppService {
             if (rejected) {
                 vo.setRejectHint(guardService.hintForExisting(me.getId(), post.getRejectReason()));
             } else if (pending) {
-                vo.setRejectHint(ContentAuditMessage.HINT_PENDING);
+                vo.setRejectHint(MessageEntity.HINT_PENDING);
             }
         }
         vo.setViewCount(nvl(post.getViewCount()));
@@ -205,6 +199,7 @@ public class ForumAppService {
         return vo;
     }
 
+    /** 发帖：落库 pending，发 MQ 审核。 */
     @Transactional(rollbackFor = Exception.class)
     public ForumPostDetailVo createPost(String authorization, ForumPostCreateDTO dto) {
         settingService.assertEnabled();
@@ -253,10 +248,11 @@ public class ForumAppService {
         post.setLastReplyTime(now);
         postService.save(post);
         log.info("广场发帖 id={} user={} status=pending", post.getId(), user.getId());
-        enqueueAudit(ContentAuditMessage.FORUM_POST, post.getId());
-        return toCreatedVo(post, user, cat.getName(), 0, ContentAuditMessage.HINT_PENDING);
+        producer.producer(MessageEntity.MessageType.FORUM_POST, post.getId(), post.getTitle() + "\n" + post.getContent());
+        return toCreatedVo(post, user, cat.getName(), MessageEntity.HINT_PENDING);
     }
 
+    /** 删自己的帖（含回帖和点赞）。 */
     @Transactional(rollbackFor = Exception.class)
     public void deleteOwnPost(String authorization, String id) {
         FdUser user = userService.requireActiveUser(authorization);
@@ -288,6 +284,7 @@ public class ForumAppService {
         log.info("广场删帖 id={} user={}", id, user.getId());
     }
 
+    /** 回帖：落库 pending，发 MQ 审核。 */
     @Transactional(rollbackFor = Exception.class)
     public ForumReplyVo createReply(String authorization, ForumReplyCreateDTO dto) {
         settingService.assertEnabled();
@@ -335,12 +332,13 @@ public class ForumAppService {
         }
         replyService.save(reply);
         log.info("广场回帖 id={} post={} user={} status=pending", reply.getId(), dto.getPostId(), user.getId());
-        enqueueAudit(ContentAuditMessage.FORUM_REPLY, reply.getId());
+        producer.producer(MessageEntity.MessageType.FORUM_REPLY, reply.getId(), reply.getContent());
         ForumReplyVo vo = toReplyVo(reply, loadUsersByIds(Set.of(user.getId())), user, post.getUserId());
-        vo.setRejectHint(ContentAuditMessage.HINT_PENDING);
+        vo.setRejectHint(MessageEntity.HINT_PENDING);
         return vo;
     }
 
+    /** 帖/回帖点赞开关。 */
     @Transactional(rollbackFor = Exception.class)
     public ForumToggleVo toggleLike(String authorization, String targetType, String targetId) {
         settingService.assertEnabled();
@@ -373,6 +371,7 @@ public class ForumAppService {
         return vo;
     }
 
+    /** 收藏开关。 */
     @Transactional(rollbackFor = Exception.class)
     public ForumToggleVo toggleFavorite(String authorization, String id) {
         settingService.assertEnabled();
@@ -409,6 +408,7 @@ public class ForumAppService {
         return vo;
     }
 
+    /** 我的收藏。 */
     public List<ForumPostListVo> listFavorites(String authorization) {
         settingService.assertEnabled();
         FdUser me = userService.requireActiveUser(authorization);
@@ -449,88 +449,6 @@ public class ForumAppService {
         return list;
     }
 
-    public void auditPost(String id) {
-        CoForumPost post = postService.getById(id);
-        if (post == null || post.getStatus() == null || post.getStatus() != CoForumPost.STATUS_PENDING) {
-            return;
-        }
-        String text = StringUtils.defaultString(post.getTitle()) + "\n" + StringUtils.defaultString(post.getContent());
-        ModerationResult moderate = moderationService.moderate(text);
-        if (moderate.isReject()) {
-            String reason = StringUtils.defaultIfBlank(moderate.getReason(), "内容不符合社区规范");
-            post.setStatus(CoForumPost.STATUS_REJECTED);
-            post.setRejectReason(reason);
-            post.setUpdateTime(new Date());
-            postService.updateById(post);
-            if (post.getUserId() != null) {
-                guardService.onRejected(post.getUserId(), reason);
-            }
-            log.info("广场发帖审核拒绝 id={}", id);
-            return;
-        }
-        post.setStatus(CoForumPost.STATUS_PUBLIC);
-        post.setRejectReason(null);
-        post.setUpdateTime(new Date());
-        postService.updateById(post);
-        if (post.getUserId() != null) {
-            awardPost(post.getUserId(), post.getId());
-        }
-        log.info("广场发帖审核通过 id={}", id);
-    }
-
-    public void auditReply(String id) {
-        CoForumReply reply = replyService.getById(id);
-        if (reply == null || reply.getStatus() == null || reply.getStatus() != CoForumReply.STATUS_PENDING) {
-            return;
-        }
-        ModerationResult moderate = moderationService.moderate(StringUtils.defaultString(reply.getContent()));
-        if (moderate.isReject()) {
-            String reason = StringUtils.defaultIfBlank(moderate.getReason(), "内容不符合社区规范");
-            reply.setStatus(CoForumReply.STATUS_REJECTED);
-            reply.setRejectReason(reason);
-            reply.setUpdateTime(new Date());
-            replyService.updateById(reply);
-            if (reply.getUserId() != null) {
-                guardService.onRejected(reply.getUserId(), reason);
-            }
-            log.info("广场回帖审核拒绝 id={}", id);
-            return;
-        }
-        reply.setStatus(CoForumReply.STATUS_PUBLIC);
-        reply.setRejectReason(null);
-        reply.setUpdateTime(new Date());
-        replyService.updateById(reply);
-        if (StringUtils.isNotBlank(reply.getPostId())) {
-            postMapper.addReply(reply.getPostId(), 1);
-        }
-        log.info("广场回帖审核通过 id={}", id);
-    }
-
-    private void enqueueAudit(String biz, String id) {
-        Runnable task = () -> {
-            try {
-                contentAuditPublisher.submit(biz, id);
-            } catch (Exception e) {
-                log.warn("内容审核入队失败，改为同步 biz={} id={}", biz, id, e);
-                if (ContentAuditMessage.FORUM_POST.equals(biz)) {
-                    auditPost(id);
-                } else if (ContentAuditMessage.FORUM_REPLY.equals(biz)) {
-                    auditReply(id);
-                }
-            }
-        };
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    task.run();
-                }
-            });
-        } else {
-            task.run();
-        }
-    }
-
     private void bumpLike(String type, String targetId, int delta) {
         if (CoForumLike.TYPE_REPLY.equals(type)) {
             replyMapper.addLike(targetId, delta);
@@ -546,19 +464,6 @@ public class ForumAppService {
         }
         CoForumPost post = postService.getById(targetId);
         return nvl(post == null ? null : post.getLikeCount());
-    }
-
-    private int awardPost(Long userId, String postId) {
-        ForumSettingVo rules = settingService.getRules();
-        if (rules.getPostPoints() <= 0) {
-            return 0;
-        }
-        PointsFacade facade = pointsFacade.getIfAvailable();
-        if (facade == null) {
-            return 0;
-        }
-        boolean ok = facade.addOnce(userId, rules.getPostPoints(), "forum_post", postId, "广场发帖");
-        return ok ? rules.getPostPoints() : 0;
     }
 
     private boolean visible(Integer status, Long authorId, FdUser me) {
@@ -583,8 +488,7 @@ public class ForumAppService {
                 .count() > 0;
     }
 
-    private ForumPostDetailVo toCreatedVo(CoForumPost post, FdUser user, String categoryName,
-                                          int awarded, String hint) {
+    private ForumPostDetailVo toCreatedVo(CoForumPost post, FdUser user, String categoryName, String hint) {
         ForumPostDetailVo vo = new ForumPostDetailVo();
         vo.setId(post.getId());
         vo.setCategoryId(post.getCategoryId());
@@ -610,7 +514,7 @@ public class ForumAppService {
         vo.setLikeCount(0);
         vo.setReplyCount(0);
         vo.setFavoriteCount(0);
-        vo.setPostPoints(awarded);
+        vo.setPostPoints(0);
         vo.setCreateTime(post.getCreateTime());
         vo.setReplies(new ArrayList<>());
         return vo;
@@ -642,7 +546,7 @@ public class ForumAppService {
             if (rejected) {
                 vo.setRejectHint(guardService.hintForExisting(me.getId(), row.getRejectReason()));
             } else if (pending) {
-                vo.setRejectHint(ContentAuditMessage.HINT_PENDING);
+                vo.setRejectHint(MessageEntity.HINT_PENDING);
             }
         }
         vo.setViewCount(nvl(row.getViewCount()));
@@ -679,7 +583,7 @@ public class ForumAppService {
             if (rejected) {
                 vo.setRejectHint(guardService.hintForExisting(me.getId(), reply.getRejectReason()));
             } else if (pending) {
-                vo.setRejectHint(ContentAuditMessage.HINT_PENDING);
+                vo.setRejectHint(MessageEntity.HINT_PENDING);
             }
         }
         vo.setLikeCount(nvl(reply.getLikeCount()));

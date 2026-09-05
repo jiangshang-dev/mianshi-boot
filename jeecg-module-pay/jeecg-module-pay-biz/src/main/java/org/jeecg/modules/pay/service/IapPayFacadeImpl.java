@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.exception.JeecgBootException;
+import org.jeecg.common.util.IdGeneratorUtil;
 import org.jeecg.modules.pay.api.IapNotifyEvent;
 import org.jeecg.modules.pay.api.IapPaidCommand;
 import org.jeecg.modules.pay.api.IapPaidOrder;
@@ -12,7 +13,6 @@ import org.jeecg.modules.pay.api.IapPayFacade;
 import org.jeecg.modules.pay.api.IapPurchaseSnapshot;
 import org.jeecg.modules.pay.entity.CoPayOrder;
 import org.jeecg.modules.pay.iap.HuaweiIapClient;
-import org.jeecg.modules.pay.util.PayIds;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -84,9 +84,9 @@ public class IapPayFacadeImpl implements IapPayFacade {
         Date now = new Date();
         CoPayOrder order = existing != null ? existing : new CoPayOrder();
         if (existing == null) {
-            order.setId(PayIds.snowflake());
+            order.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
             order.setCreateTime(now);
-            order.setOrderNo("IAP" + PayIds.snowflake());
+            order.setOrderNo("IAP" + IdGeneratorUtil.getSnowflakeNextIdStr());
             order.setChannel("huawei_iap");
         }
         order.setUpdateTime(now);

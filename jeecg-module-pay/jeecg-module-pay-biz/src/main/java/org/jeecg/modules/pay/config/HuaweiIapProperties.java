@@ -25,7 +25,7 @@ public class HuaweiIapProperties {
     private String appId = "";
 
     /**
-     * PKCS#8 私钥路径，不要把文件内容提交到仓库
+     * PKCS#8 私钥。支持 classpath:文件名（打进 JAR）或本机绝对路径 / file: 协议
      */
     private String privateKeyPath = "";
 

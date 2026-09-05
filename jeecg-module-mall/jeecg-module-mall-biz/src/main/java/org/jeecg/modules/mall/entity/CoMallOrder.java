@@ -51,6 +51,11 @@ public class CoMallOrder implements Serializable {
     @Schema(description = "pending_pay/paid/shipped/received/cancelled")
     private String status;
     private String payChannel;
+    private String iapProductId;
+    private String iapOrderId;
+    private String iapPurchaseToken;
+    @TableField(exist = false)
+    private String iapType;
     private String receiverName;
     private String receiverPhone;
     private String receiverRegion;

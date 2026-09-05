@@ -54,7 +54,11 @@ spring:
       host: ${REDIS_HOST:103.233.254.223}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:Ling@7ujm}
-
+  rabbitmq:
+    host: 103.233.254.223
+    port: 5672
+    username: admin
+    password: admin
 jeecg:
   redisson:
     address: ${REDIS_HOST:103.233.254.223}:${REDIS_PORT:6379}

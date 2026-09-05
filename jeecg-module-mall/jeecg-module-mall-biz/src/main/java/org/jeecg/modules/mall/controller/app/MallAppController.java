@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jeecg.common.api.vo.Result;
+import org.jeecg.modules.mall.dto.MallIapVerifyDTO;
 import org.jeecg.modules.mall.dto.MallMeVO;
 import org.jeecg.modules.mall.dto.MallOrderCreateDTO;
 import org.jeecg.modules.mall.entity.CoMallAddress;
@@ -50,6 +51,7 @@ public class MallAppController {
         for (CoMallProduct item : list) {
             hidePanSecret(item);
             MallVipPrice.fillDisplay(item, user);
+            item.setIapType(MallTradeService.iapTypeOf(item));
         }
         return Result.OK(list);
     }
@@ -64,6 +66,7 @@ public class MallAppController {
         }
         hidePanSecret(product);
         MallVipPrice.fillDisplay(product, optionalUser(authorization));
+        product.setIapType(MallTradeService.iapTypeOf(product));
         return Result.OK(product);
     }
 
@@ -107,7 +110,9 @@ public class MallAppController {
     public Result<CoMallOrder> create(@RequestHeader("Authorization") String authorization,
                                       @RequestBody MallOrderCreateDTO dto) {
         FdUser user = userService.requireActiveUser(authorization);
-        return Result.OK(tradeService.createOrder(user, dto));
+        CoMallOrder order = tradeService.createOrder(user, dto);
+        log.info("商城下单 orderNo={} status={}", order.getOrderNo(), order.getStatus());
+        return Result.OK(order);
     }
 
     @Operation(summary = "我的订单")
@@ -122,6 +127,7 @@ public class MallAppController {
                 .page(new Page<>(pageNo, pageSize));
         for (CoMallOrder item : page.getRecords()) {
             hidePanIfUnpaid(item);
+            tradeService.fillIapMeta(item, null);
         }
         return Result.OK(page);
     }
@@ -136,6 +142,30 @@ public class MallAppController {
             return Result.error("订单不存在");
         }
         hidePanIfUnpaid(order);
+        tradeService.fillIapMeta(order, null);
+        return Result.OK(order);
+    }
+
+    @Operation(summary = "商城华为支付验单")
+    @PostMapping("/orders/{id}/iap/verify")
+    public Result<CoMallOrder> verifyIap(@RequestHeader("Authorization") String authorization,
+                                         @PathVariable String id,
+                                         @RequestBody MallIapVerifyDTO dto) {
+        FdUser user = userService.requireActiveUser(authorization);
+        CoMallOrder order = tradeService.payByIap(user, id, dto);
+        hidePanIfUnpaid(order);
+        log.info("商城 IAP 验单 orderNo={} status={}", order.getOrderNo(), order.getStatus());
+        return Result.OK(order);
+    }
+
+    @Operation(summary = "商城华为支付恢复验单")
+    @PostMapping("/iap/verify")
+    public Result<CoMallOrder> verifyIapRestore(@RequestHeader("Authorization") String authorization,
+                                                @RequestBody MallIapVerifyDTO dto) {
+        FdUser user = userService.requireActiveUser(authorization);
+        CoMallOrder order = tradeService.payByIapRestore(user, dto);
+        hidePanIfUnpaid(order);
+        log.info("商城 IAP 恢复 orderNo={} status={}", order.getOrderNo(), order.getStatus());
         return Result.OK(order);
     }
 

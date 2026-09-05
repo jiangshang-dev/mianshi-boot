@@ -13,9 +13,9 @@ import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.aspect.annotation.AutoLog;
 import org.jeecg.common.system.base.controller.JeecgController;
 import org.jeecg.common.system.query.QueryGenerator;
+import org.jeecg.common.util.IdGeneratorUtil;
 import org.jeecg.modules.mall.entity.CoMallProduct;
 import org.jeecg.modules.mall.service.CoMallProductService;
-import org.jeecg.modules.mall.util.MallIds;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -50,8 +50,7 @@ public class CoMallProductAdminController extends JeecgController<CoMallProduct,
     public Result<String> add(@RequestBody CoMallProduct entity) {
         fillDefaults(entity, true);
         service.save(entity);
-        log.info("新增商城商品 id={} name={} pay={} goods={}", entity.getId(), entity.getName(),
-                entity.getPayType(), entity.getGoodsType());
+        log.info("新增商城商品 id={} name={} pay={} goods={}", entity.getId(), entity.getName(), entity.getPayType(), entity.getGoodsType());
         return Result.OK("添加成功!");
     }
 
@@ -92,7 +91,7 @@ public class CoMallProductAdminController extends JeecgController<CoMallProduct,
 
     private void fillDefaults(CoMallProduct entity, boolean isAdd) {
         if (isAdd && StringUtils.isBlank(entity.getId())) {
-            entity.setId(MallIds.snowflake());
+            entity.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
         }
         if (StringUtils.isBlank(entity.getGoodsType())) {
             entity.setGoodsType("virtual");

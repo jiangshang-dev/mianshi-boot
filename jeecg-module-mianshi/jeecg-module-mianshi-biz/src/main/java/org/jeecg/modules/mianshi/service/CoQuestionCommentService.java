@@ -1,7 +1,5 @@
 package org.jeecg.modules.mianshi.service;
 
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -10,10 +8,8 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.jeecg.modules.base.moderation.AliyunContentModerationService;
-import org.jeecg.modules.base.moderation.ContentAuditMessage;
-import org.jeecg.modules.base.moderation.ContentAuditPublisher;
-import org.jeecg.modules.base.moderation.ModerationResult;
+import org.jeecg.modules.base.mq.MessageEntity;
+import org.jeecg.modules.base.mq.MqProducer;
 import org.jeecg.modules.mianshi.entity.CoAppUser;
 import org.jeecg.modules.mianshi.entity.CoQuestionComment;
 import org.jeecg.modules.mianshi.entity.CoQuestionCommentVote;
@@ -28,8 +24,6 @@ import org.jeecg.modules.mianshi.vo.CommentVoteResult;
 import org.jeecg.modules.mianshi.vo.CommentVoteRow;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
@@ -48,13 +42,13 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
 
     public static final int MAX_CONTENT_LEN = 500;
 
-    private final AliyunContentModerationService moderationService;
-    private final ContentAuditPublisher contentAuditPublisher;
+    private final MqProducer producer;
     private final CommentUserGuardService commentGuardService;
     private final CoAppSettingService appSettingService;
     private final CoAppUserService appUserService;
     private final CoQuestionCommentVoteMapper voteMapper;
 
+    /** App 题目评论树。 */
     public List<CommentAppVo> listForApp(String questionId, String userId) {
         if (!appSettingService.isCommentEnabled() || StringUtils.isBlank(questionId)) {
             return List.of();
@@ -78,6 +72,7 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
         return tree;
     }
 
+    /** 发评论：落库 pending 后发 MQ。 */
     @Transactional(rollbackFor = Exception.class)
     public CommentAppVo post(CommentPostRequest req) {
         if (req == null || StringUtils.isBlank(req.getUserId()) || StringUtils.isBlank(req.getQuestionId())
@@ -132,17 +127,19 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
             row.setRootId(row.getId());
             updateById(row);
         }
-        enqueueAudit(row.getId());
+
         fillUsers(List.of(row));
         CommentAppVo vo = toVo(row);
-        vo.setHint(ContentAuditMessage.HINT_PENDING);
+        vo.setHint(MessageEntity.HINT_PENDING);
         vo.setLikeCount(0);
         vo.setDislikeCount(0);
         vo.setMyVote(0);
         vo.setReplyCount(0);
+        producer.producer(MessageEntity.MessageType.QUESTION_COMMENT, row.getId(), row.getContent());
         return vo;
     }
 
+    /** 赞/踩，再点一次取消。 */
     @Transactional(rollbackFor = Exception.class)
     public CommentVoteResult vote(CommentVoteRequest req) {
         appSettingService.assertCommentOpen();
@@ -193,6 +190,7 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
         return result;
     }
 
+    /** 删本条及子孙评论。 */
     @Transactional(rollbackFor = Exception.class)
     public void deleteWithReplies(String id) {
         if (StringUtils.isBlank(id)) {
@@ -230,6 +228,7 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
         removeByIds(ids);
     }
 
+    /** 补昵称头像，后台列表也用。 */
     public void fillUsers(List<CoQuestionComment> rows) {
         if (rows == null || rows.isEmpty()) {
             return;
@@ -248,6 +247,7 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
         }
     }
 
+    /** 后台评论树分页。 */
     public IPage<CoQuestionComment> pageAdminTree(QueryWrapper<CoQuestionComment> qw, Integer pageNo, Integer pageSize) {
         int safePage = pageNo == null || pageNo < 1 ? 1 : pageNo;
         int safeSize = pageSize == null || pageSize < 1 ? 10 : pageSize;
@@ -280,6 +280,7 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
         return page;
     }
 
+    /** 后台评论详情（整楼）。 */
     public CommentAdminDetailVo getAdminDetail(String id) {
         CoQuestionComment comment = getById(id);
         if (comment == null) {
@@ -484,52 +485,6 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
         return n;
     }
 
-    public void auditComment(String id) {
-        CoQuestionComment row = getById(id);
-        if (row == null || row.getStatus() == null || row.getStatus() != CoQuestionComment.STATUS_PENDING) {
-            return;
-        }
-        ModerationResult moderate = moderationService.moderate(StringUtils.defaultString(row.getContent()));
-        if (moderate.isReject()) {
-            String reason = readableRejectReason(moderate);
-            row.setStatus(CoQuestionComment.STATUS_REJECTED);
-            row.setRejectReason(reason);
-            row.setUpdateTime(new Date());
-            updateById(row);
-            if (StringUtils.isNotBlank(row.getUserId())) {
-                commentGuardService.onRejected(row.getUserId(), reason);
-            }
-            log.info("题目评论审核拒绝 id={}", id);
-            return;
-        }
-        row.setStatus(CoQuestionComment.STATUS_PUBLIC);
-        row.setRejectReason(null);
-        row.setUpdateTime(new Date());
-        updateById(row);
-        log.info("题目评论审核通过 id={}", id);
-    }
-
-    private void enqueueAudit(String id) {
-        Runnable task = () -> {
-            try {
-                contentAuditPublisher.submit(ContentAuditMessage.QUESTION_COMMENT, id);
-            } catch (Exception e) {
-                log.warn("题目评论审核入队失败，改为同步 id={}", id, e);
-                auditComment(id);
-            }
-        };
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    task.run();
-                }
-            });
-        } else {
-            task.run();
-        }
-    }
-
     private void bumpCount(String commentId, int vote, int delta) {
         if (vote == CoQuestionCommentVote.LIKE) {
             voteMapper.addLike(commentId, delta);
@@ -551,30 +506,11 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
                 if (vo.getStatus() == CoQuestionComment.STATUS_REJECTED) {
                     vo.setHint(commentGuardService.hintForExisting(viewerId, vo.getRejectReason()));
                 } else if (vo.getStatus() == CoQuestionComment.STATUS_PENDING) {
-                    vo.setHint(ContentAuditMessage.HINT_PENDING);
+                    vo.setHint(MessageEntity.HINT_PENDING);
                 }
             }
             fillRejectHints(vo.getReplies(), viewerId);
         }
-    }
-
-    private static String readableRejectReason(ModerationResult moderate) {
-        String raw = moderate == null ? null : moderate.getReason();
-        if (StringUtils.isBlank(raw)) {
-            return "内容不符合社区规范";
-        }
-        String trimmed = raw.trim();
-        if (trimmed.startsWith("{")) {
-            try {
-                JSONObject obj = JSON.parseObject(trimmed);
-                String tips = StringUtils.defaultIfBlank(obj.getString("riskTips"), obj.getString("riskWords"));
-                if (StringUtils.isNotBlank(tips)) {
-                    return "内容包含违规信息（" + tips + "）";
-                }
-            } catch (Exception ignored) {
-            }
-        }
-        return trimmed;
     }
 
     private static String formatTime(Date date) {
