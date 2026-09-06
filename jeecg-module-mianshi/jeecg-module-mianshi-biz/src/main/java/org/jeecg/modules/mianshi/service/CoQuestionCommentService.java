@@ -74,7 +74,7 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
 
     /** 发评论：落库 pending 后发 MQ。 */
     @Transactional(rollbackFor = Exception.class)
-    public CommentAppVo post(CommentPostRequest req) {
+    public CommentAppVo post(CommentPostRequest req, String ipAddress) {
         if (req == null || StringUtils.isBlank(req.getUserId()) || StringUtils.isBlank(req.getQuestionId())
                 || StringUtils.isBlank(req.getContent())) {
             throw new IllegalArgumentException("请先登录并填写评论内容");
@@ -111,6 +111,7 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
         row.setStatus(CoQuestionComment.STATUS_PENDING);
         row.setLikeCount(0);
         row.setDislikeCount(0);
+        row.setIpAddress(StringUtils.trimToEmpty(ipAddress));
         row.setCreateTime(now);
         row.setUpdateTime(now);
         if (parent != null) {
@@ -443,6 +444,7 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
         vo.setDislikeCount(nvl(row.getDislikeCount()));
         vo.setMyVote(0);
         vo.setReplyCount(0);
+        vo.setIpAddress(StringUtils.defaultString(row.getIpAddress()));
         return vo;
     }
 

@@ -44,6 +44,7 @@ public class CoBlogComment implements Serializable {
     private String rejectReason;
     private Integer likeCount;
     private Integer dislikeCount;
+    private String ipAddress;
     @TableField(exist = false)
     private Integer depth;
     @TableField(exist = false)

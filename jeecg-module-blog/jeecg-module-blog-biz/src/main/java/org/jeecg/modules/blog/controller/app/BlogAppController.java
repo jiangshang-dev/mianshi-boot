@@ -23,8 +23,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.jeecg.common.util.IpUtils;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 
 @Slf4j
@@ -93,8 +95,9 @@ public class BlogAppController {
     @PostMapping("/articles/{id}/comments")
     public Result<BlogCommentVo> postComment(@PathVariable String id,
                                              @RequestHeader("Authorization") String authorization,
-                                             @RequestBody BlogCommentPostDTO dto) {
-        return Result.OK(commentAppService.post(id, authorization, dto));
+                                             @RequestBody BlogCommentPostDTO dto,
+                                             HttpServletRequest request) {
+        return Result.OK(commentAppService.post(id, authorization, dto, IpUtils.getIpAddr(request)));
     }
 
     @Operation(summary = "专栏评论点赞/踩")

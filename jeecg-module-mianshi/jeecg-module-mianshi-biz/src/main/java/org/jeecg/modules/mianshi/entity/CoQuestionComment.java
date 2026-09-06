@@ -37,6 +37,7 @@ public class CoQuestionComment implements Serializable {
     private String rejectReason;
     private Integer likeCount;
     private Integer dislikeCount;
+    private String ipAddress;
     @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date createTime;

@@ -134,6 +134,7 @@ public class BlogAppService {
         vo.setFavoriteCount(nvl(article.getFavoriteCount()));
         vo.setPublishTime(article.getPublishTime() != null ? article.getPublishTime() : article.getCreateTime());
         vo.setReadPoints(awarded);
+        vo.setIpAddress(StringUtils.defaultString(article.getIpAddress()));
         if (user != null) {
             vo.setLiked(likeService.lambdaQuery()
                     .eq(CoBlogLike::getArticleId, article.getId())

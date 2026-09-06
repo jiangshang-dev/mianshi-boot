@@ -53,4 +53,5 @@ public class CoForumPost implements Serializable {
     @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date lastReplyTime;
+    private String ipAddress;
 }

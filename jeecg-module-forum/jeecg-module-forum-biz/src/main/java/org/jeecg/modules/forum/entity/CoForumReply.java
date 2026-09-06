@@ -39,6 +39,7 @@ public class CoForumReply implements Serializable {
     private String rejectReason;
     private Integer likeCount;
     private Integer featured;
+    private String ipAddress;
     @TableField(exist = false)
     private Integer depth;
     @TableField(exist = false)

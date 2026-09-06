@@ -25,5 +25,6 @@ public class CommentAppVo {
     /** 当前用户：1赞 -1踩 0未表态 */
     private Integer myVote;
     private Integer replyCount;
+    private String ipAddress;
     private List<CommentAppVo> replies = new ArrayList<>();
 }

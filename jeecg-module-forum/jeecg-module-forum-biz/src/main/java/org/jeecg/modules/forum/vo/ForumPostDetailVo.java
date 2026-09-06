@@ -33,5 +33,6 @@ public class ForumPostDetailVo {
     private int postPoints;
     @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     private Date createTime;
+    private String ipAddress;
     private List<ForumReplyVo> replies;
 }

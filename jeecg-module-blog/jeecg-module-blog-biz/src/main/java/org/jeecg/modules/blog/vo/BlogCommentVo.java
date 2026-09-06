@@ -25,5 +25,6 @@ public class BlogCommentVo {
     private Integer myVote;
     private Integer replyCount;
     private boolean mine;
+    private String ipAddress;
     private List<BlogCommentVo> replies = new ArrayList<>();
 }

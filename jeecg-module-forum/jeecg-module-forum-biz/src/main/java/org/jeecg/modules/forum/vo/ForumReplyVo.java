@@ -25,4 +25,5 @@ public class ForumReplyVo {
     private int likeCount;
     @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     private Date createTime;
+    private String ipAddress;
 }

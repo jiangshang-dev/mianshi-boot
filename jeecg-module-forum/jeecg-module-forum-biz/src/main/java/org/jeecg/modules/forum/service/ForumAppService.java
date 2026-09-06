@@ -188,6 +188,7 @@ public class ForumAppService {
         vo.setFavoriteCount(nvl(post.getFavoriteCount()));
         vo.setCreateTime(post.getCreateTime());
         vo.setPostPoints(0);
+        vo.setIpAddress(StringUtils.defaultString(post.getIpAddress()));
         if (me != null) {
             vo.setLiked(liked(me.getId(), CoForumLike.TYPE_POST, post.getId()));
             vo.setFavored(favored(me.getId(), post.getId()));
@@ -203,7 +204,7 @@ public class ForumAppService {
 
     /** 发帖：落库 pending，发 MQ 审核。 */
     @Transactional(rollbackFor = Exception.class)
-    public ForumPostDetailVo createPost(String authorization, ForumPostCreateDTO dto) {
+    public ForumPostDetailVo createPost(String authorization, ForumPostCreateDTO dto, String ipAddress) {
         settingService.assertEnabled();
         FdUser user = userService.requireActiveUser(authorization);
         if (!guardService.isEnabled(user.getId())) {
@@ -248,6 +249,7 @@ public class ForumAppService {
         post.setLikeCount(0);
         post.setReplyCount(0);
         post.setLastReplyTime(now);
+        post.setIpAddress(StringUtils.trimToEmpty(ipAddress));
         postService.save(post);
         log.info("广场发帖 id={} user={} status=pending", post.getId(), user.getId());
         producer.producer(MessageEntity.MessageType.FORUM_POST, post.getId(), post.getTitle() + "\n" + post.getContent());
@@ -330,7 +332,7 @@ public class ForumAppService {
 
     /** 回帖：落库 pending，发 MQ 审核。 */
     @Transactional(rollbackFor = Exception.class)
-    public ForumReplyVo createReply(String authorization, ForumReplyCreateDTO dto) {
+    public ForumReplyVo createReply(String authorization, ForumReplyCreateDTO dto, String ipAddress) {
         settingService.assertEnabled();
         FdUser user = userService.requireActiveUser(authorization);
         if (!guardService.isEnabled(user.getId())) {
@@ -368,6 +370,7 @@ public class ForumAppService {
         reply.setStatus(CoForumReply.STATUS_PENDING);
         reply.setLikeCount(0);
         reply.setFeatured(0);
+        reply.setIpAddress(StringUtils.trimToEmpty(ipAddress));
         if (parent != null) {
             reply.setParentId(parent.getId());
             reply.setReplyToUserId(parent.getUserId());
@@ -560,6 +563,7 @@ public class ForumAppService {
         vo.setFavoriteCount(0);
         vo.setPostPoints(0);
         vo.setCreateTime(post.getCreateTime());
+        vo.setIpAddress(StringUtils.defaultString(post.getIpAddress()));
         vo.setReplies(new ArrayList<>());
         return vo;
     }
@@ -632,6 +636,7 @@ public class ForumAppService {
         }
         vo.setLikeCount(nvl(reply.getLikeCount()));
         vo.setCreateTime(reply.getCreateTime());
+        vo.setIpAddress(StringUtils.defaultString(reply.getIpAddress()));
         if (me != null) {
             vo.setLiked(liked(me.getId(), CoForumLike.TYPE_REPLY, reply.getId()));
             vo.setMine(reply.getUserId() != null && reply.getUserId().equals(me.getId()));

@@ -14,8 +14,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.jeecg.common.util.IpUtils;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 
 @RestController
@@ -37,9 +39,9 @@ public class CoQuestionCommentAppController {
 
     @Operation(summary = "发表题目评论")
     @PostMapping
-    public Result<CommentAppVo> post(@RequestBody CommentPostRequest req) {
+    public Result<CommentAppVo> post(@RequestBody CommentPostRequest req, HttpServletRequest request) {
         try {
-            return Result.OK(commentService.post(req));
+            return Result.OK(commentService.post(req, IpUtils.getIpAddr(request)));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return Result.error(e.getMessage());
         }

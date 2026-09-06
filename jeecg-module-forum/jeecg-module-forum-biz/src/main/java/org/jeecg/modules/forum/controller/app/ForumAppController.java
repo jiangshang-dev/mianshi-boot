@@ -21,8 +21,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.jeecg.common.util.IpUtils;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 
 @Slf4j
@@ -60,8 +62,10 @@ public class ForumAppController {
 
     @Operation(summary = "发主帖")
     @PostMapping("/posts")
-    public Result<ForumPostDetailVo> createPost(@RequestHeader("Authorization") String authorization, @RequestBody ForumPostCreateDTO dto) {
-        return Result.OK(forumAppService.createPost(authorization, dto));
+    public Result<ForumPostDetailVo> createPost(@RequestHeader("Authorization") String authorization,
+                                                @RequestBody ForumPostCreateDTO dto,
+                                                HttpServletRequest request) {
+        return Result.OK(forumAppService.createPost(authorization, dto, IpUtils.getIpAddr(request)));
     }
 
     @Operation(summary = "删除自己的主帖")
@@ -73,8 +77,10 @@ public class ForumAppController {
 
     @Operation(summary = "回帖")
     @PostMapping("/replies")
-    public Result<ForumReplyVo> createReply(@RequestHeader("Authorization") String authorization, @RequestBody ForumReplyCreateDTO dto) {
-        return Result.OK(forumAppService.createReply(authorization, dto));
+    public Result<ForumReplyVo> createReply(@RequestHeader("Authorization") String authorization,
+                                            @RequestBody ForumReplyCreateDTO dto,
+                                            HttpServletRequest request) {
+        return Result.OK(forumAppService.createReply(authorization, dto, IpUtils.getIpAddr(request)));
     }
 
     @Operation(summary = "删除自己的回帖")

@@ -17,6 +17,7 @@ import org.jeecg.modules.blog.entity.CoBlogArticle;
 import org.jeecg.modules.blog.entity.CoBlogCategory;
 import org.jeecg.modules.blog.service.CoBlogArticleService;
 import org.jeecg.modules.blog.service.CoBlogCategoryService;
+import org.jeecg.common.util.IpUtils;
 import org.jeecg.modules.blog.util.BlogIds;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -61,8 +62,9 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
     @AutoLog(value = "专栏文章-添加")
     @Operation(summary = "专栏文章-添加")
     @PostMapping("/add")
-    public Result<String> add(@RequestBody CoBlogArticle entity) {
+    public Result<String> add(@RequestBody CoBlogArticle entity, HttpServletRequest request) {
         fillDefaults(entity, true);
+        entity.setIpAddress(IpUtils.getIpAddr(request));
         service.save(entity);
         log.info("新增专栏文章 id={} title={} vip={} rec={}", entity.getId(), entity.getTitle(),
                 entity.getVipOnly(), entity.getRecommend());

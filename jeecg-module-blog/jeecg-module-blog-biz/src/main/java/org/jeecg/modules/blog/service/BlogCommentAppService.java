@@ -79,7 +79,7 @@ public class BlogCommentAppService {
 
     /** 发评论：落库 pending 后发 MQ。 */
     @Transactional(rollbackFor = Exception.class)
-    public BlogCommentVo post(String articleId, String authorization, BlogCommentPostDTO dto) {
+    public BlogCommentVo post(String articleId, String authorization, BlogCommentPostDTO dto, String ipAddress) {
         settingService.assertEnabled();
         FdUser user = userService.requireActiveUser(authorization);
         if (!guardService.isEnabled(user.getId())) {
@@ -117,6 +117,7 @@ public class BlogCommentAppService {
         row.setStatus(CoBlogComment.STATUS_PENDING);
         row.setLikeCount(0);
         row.setDislikeCount(0);
+        row.setIpAddress(StringUtils.trimToEmpty(ipAddress));
         if (parent != null) {
             row.setParentId(parent.getId());
             row.setRootId(StringUtils.defaultIfBlank(parent.getRootId(), parent.getId()));
@@ -324,6 +325,7 @@ public class BlogCommentAppService {
         vo.setDislikeCount(nvl(row.getDislikeCount()));
         vo.setMyVote(0);
         vo.setReplyCount(0);
+        vo.setIpAddress(StringUtils.defaultString(row.getIpAddress()));
         return vo;
     }
 

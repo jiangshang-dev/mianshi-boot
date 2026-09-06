@@ -55,4 +55,5 @@ public class CoBlogArticle implements Serializable {
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date publishTime;
     private String remark;
+    private String ipAddress;
 }

@@ -208,6 +208,8 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/api/comments/**", "anon");
         filterChainDefinitionMap.put("/api/question-reports", "anon");
         filterChainDefinitionMap.put("/api/question-reports/**", "anon");
+        filterChainDefinitionMap.put("/api/content-reports", "anon");
+        filterChainDefinitionMap.put("/api/content-reports/**", "anon");
         filterChainDefinitionMap.put("/api/app/features", "anon");
         filterChainDefinitionMap.put("/api/app/features/**", "anon");
         // 会员 / IAP：App 用 Authorization Bearer 自检；华为回调无登录态
