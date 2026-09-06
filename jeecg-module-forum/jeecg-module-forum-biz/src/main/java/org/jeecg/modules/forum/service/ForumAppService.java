@@ -29,8 +29,10 @@ import org.jeecg.modules.user.service.IFdUserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -282,6 +284,48 @@ public class ForumAppService {
                 .eq(CoForumReply::getPostId, id));
         postService.removeById(id);
         log.info("广场删帖 id={} user={}", id, user.getId());
+    }
+
+    /** 删自己的回帖（含子回复和点赞）。 */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteOwnReply(String authorization, String id) {
+        settingService.assertEnabled();
+        FdUser user = userService.requireActiveUser(authorization);
+        if (StringUtils.isBlank(id)) {
+            throw new JeecgBootException("评论不存在");
+        }
+        CoForumReply row = replyService.getById(id);
+        if (row == null) {
+            throw new JeecgBootException("评论不存在");
+        }
+        if (row.getUserId() == null || !row.getUserId().equals(user.getId())) {
+            throw new JeecgBootException("只能删除自己的评论");
+        }
+        List<CoForumReply> all = replyService.lambdaQuery()
+                .eq(CoForumReply::getPostId, row.getPostId())
+                .list();
+        List<CoForumReply> related = collectSelfAndDescendants(all, id);
+        if (related.isEmpty()) {
+            related = List.of(row);
+        }
+        List<String> ids = new ArrayList<>();
+        int publicCount = 0;
+        for (CoForumReply item : related) {
+            ids.add(item.getId());
+            if (item.getStatus() != null && item.getStatus() == CoForumReply.STATUS_PUBLIC) {
+                publicCount++;
+            }
+        }
+        if (!ids.isEmpty()) {
+            likeService.remove(new LambdaQueryWrapper<CoForumLike>()
+                    .eq(CoForumLike::getTargetType, CoForumLike.TYPE_REPLY)
+                    .in(CoForumLike::getTargetId, ids));
+            replyService.removeByIds(ids);
+        }
+        if (publicCount > 0 && StringUtils.isNotBlank(row.getPostId())) {
+            postMapper.addReply(row.getPostId(), -publicCount);
+        }
+        log.info("广场删回帖 id={} user={} post={} count={}", id, user.getId(), row.getPostId(), ids.size());
     }
 
     /** 回帖：落库 pending，发 MQ 审核。 */
@@ -590,8 +634,39 @@ public class ForumAppService {
         vo.setCreateTime(reply.getCreateTime());
         if (me != null) {
             vo.setLiked(liked(me.getId(), CoForumLike.TYPE_REPLY, reply.getId()));
+            vo.setMine(reply.getUserId() != null && reply.getUserId().equals(me.getId()));
         }
         return vo;
+    }
+
+    private static List<CoForumReply> collectSelfAndDescendants(List<CoForumReply> all, String id) {
+        Map<String, List<CoForumReply>> byParent = new HashMap<>();
+        CoForumReply self = null;
+        for (CoForumReply item : all) {
+            if (id.equals(item.getId())) {
+                self = item;
+            }
+            if (StringUtils.isNotBlank(item.getParentId())) {
+                byParent.computeIfAbsent(item.getParentId(), k -> new ArrayList<>()).add(item);
+            }
+        }
+        List<CoForumReply> related = new ArrayList<>();
+        if (self != null) {
+            related.add(self);
+        }
+        Deque<String> stack = new ArrayDeque<>();
+        stack.push(id);
+        while (!stack.isEmpty()) {
+            List<CoForumReply> kids = byParent.get(stack.pop());
+            if (kids == null) {
+                continue;
+            }
+            for (CoForumReply kid : kids) {
+                related.add(kid);
+                stack.push(kid.getId());
+            }
+        }
+        return related;
     }
 
     private Map<String, String> categoryNames() {

@@ -77,6 +77,13 @@ public class ForumAppController {
         return Result.OK(forumAppService.createReply(authorization, dto));
     }
 
+    @Operation(summary = "删除自己的回帖")
+    @PostMapping("/replies/{id}/delete")
+    public Result<String> deleteReply(@RequestHeader("Authorization") String authorization, @PathVariable String id) {
+        forumAppService.deleteOwnReply(authorization, id);
+        return Result.OK("ok");
+    }
+
     @Operation(summary = "点赞主帖或回帖")
     @PostMapping("/like")
     public Result<ForumToggleVo> like(@RequestHeader("Authorization") String authorization,

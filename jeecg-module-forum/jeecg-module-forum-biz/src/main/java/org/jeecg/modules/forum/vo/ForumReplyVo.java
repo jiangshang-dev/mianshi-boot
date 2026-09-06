@@ -21,6 +21,7 @@ public class ForumReplyVo {
     private String rejectHint;
     private boolean featured;
     private boolean liked;
+    private boolean mine;
     private int likeCount;
     @JsonFormat(timezone = "GMT+8", pattern = "yyyy-MM-dd HH:mm:ss")
     private Date createTime;
