@@ -1,6 +1,7 @@
 package org.jeecg.modules.ai.controller.app;
 
 import lombok.RequiredArgsConstructor;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.modules.ai.service.CoAiHistoryService;
@@ -21,6 +22,7 @@ public class CoAiHistoryAppController {
 
     private final CoAiHistoryService historyService;
 
+    @AutoLog(value = "AppAI-会话列表")
     @GetMapping("/sessions")
     public Result<List<AiSessionAppVo>> sessions(@RequestParam String userId,
                                                  @RequestParam(required = false) String scene) {
@@ -30,6 +32,7 @@ public class CoAiHistoryAppController {
         return Result.OK(historyService.listSessions(userId, scene));
     }
 
+    @AutoLog(value = "AppAI-会话消息")
     @GetMapping("/sessions/{id}/messages")
     public Result<List<AiMessageAppVo>> messages(@PathVariable String id,
                                                  @RequestParam String userId) {

@@ -1,6 +1,7 @@
 package org.jeecg.modules.user.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import org.jeecg.common.api.vo.Result;
@@ -20,6 +21,8 @@ public class FeedbackController {
 
     @Resource
     private IFdUserFeedbackService feedbackService;
+
+    @AutoLog(value = "App提交意见反馈")
 
     @Operation(summary = "提交意见反馈")
     @PostMapping("/submit")

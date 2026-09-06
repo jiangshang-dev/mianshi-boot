@@ -1,6 +1,7 @@
 package org.jeecg.modules.user.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,11 +24,15 @@ public class PointsAppController {
 
     private final PointsAppService pointsAppService;
 
+    @AutoLog(value = "App积分、签到与奖励规则")
+
     @Operation(summary = "积分、签到与奖励规则")
     @GetMapping("/me")
     public Result<PointsMeVO> me(@RequestHeader("Authorization") String authorization) {
         return Result.ok(pointsAppService.me(authorization));
     }
+
+    @AutoLog(value = "App每日签到")
 
     @Operation(summary = "每日签到")
     @PostMapping("/checkin")

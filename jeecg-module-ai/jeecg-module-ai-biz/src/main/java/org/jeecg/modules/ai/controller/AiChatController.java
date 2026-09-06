@@ -1,6 +1,7 @@
 package org.jeecg.modules.ai.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -37,12 +38,16 @@ public class AiChatController {
     private final AiInterviewService aiInterviewService;
     private final AiPolishService aiPolishService;
 
+    @AutoLog(value = "App题目讲解-流式对话")
+
     @Operation(summary = "题目讲解-流式对话")
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<AiChatChunk> chat(@RequestBody AiChatRequest request, HttpServletRequest httpRequest, HttpServletResponse response) {
         prepareSse(response);
         return aiChatService.streamChat(request, httpRequest);
     }
+
+    @AutoLog(value = "App模拟面试-流式对话")
 
     @Operation(summary = "模拟面试-流式对话")
     @PostMapping(value = "/interview", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -55,6 +60,7 @@ public class AiChatController {
     /**
      * 管理端题库润色。事件类型与 /interview 相同：think_start / think_delta / think_end / delta / done / error。
      */
+    @AutoLog(value = "App题库答案-流式润色")
     @Operation(summary = "题库答案-流式润色")
     @PostMapping(value = "/polish", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<AiChatChunk> polish(@RequestBody AiPolishRequest request, HttpServletRequest httpRequest,

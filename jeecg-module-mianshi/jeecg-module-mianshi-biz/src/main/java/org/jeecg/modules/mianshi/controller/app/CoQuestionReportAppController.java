@@ -1,6 +1,7 @@
 package org.jeecg.modules.mianshi.controller.app;
 
 import io.swagger.v3.oas.annotations.Operation;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class CoQuestionReportAppController {
 
     private final CoQuestionReportService reportService;
+
+    @AutoLog(value = "App题目纠错-提交")
 
     @Operation(summary = "题目纠错-提交")
     @PostMapping

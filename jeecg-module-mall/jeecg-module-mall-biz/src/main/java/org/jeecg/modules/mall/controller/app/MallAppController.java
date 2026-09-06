@@ -1,6 +1,7 @@
 package org.jeecg.modules.mall.controller.app;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -43,6 +44,8 @@ public class MallAppController {
     private final CoMallOrderService orderService;
     private final IFdUserService userService;
 
+    @AutoLog(value = "App上架商品")
+
     @Operation(summary = "上架商品")
     @GetMapping("/products")
     public Result<List<CoMallProduct>> products(@RequestHeader(value = "Authorization", required = false) String authorization) {
@@ -55,6 +58,8 @@ public class MallAppController {
         }
         return Result.OK(list);
     }
+
+    @AutoLog(value = "App商品详情")
 
     @Operation(summary = "商品详情")
     @GetMapping("/products/{id}")
@@ -70,6 +75,8 @@ public class MallAppController {
         return Result.OK(product);
     }
 
+    @AutoLog(value = "App我的积分")
+
     @Operation(summary = "我的积分")
     @GetMapping("/me")
     public Result<MallMeVO> me(@RequestHeader("Authorization") String authorization) {
@@ -81,12 +88,16 @@ public class MallAppController {
         return Result.OK(vo);
     }
 
+    @AutoLog(value = "App收货地址列表")
+
     @Operation(summary = "收货地址列表")
     @GetMapping("/addresses")
     public Result<List<CoMallAddress>> addresses(@RequestHeader("Authorization") String authorization) {
         FdUser user = userService.requireActiveUser(authorization);
         return Result.OK(tradeService.listAddress(user.getId()));
     }
+
+    @AutoLog(value = "App保存收货地址")
 
     @Operation(summary = "保存收货地址")
     @PostMapping("/addresses")
@@ -95,6 +106,8 @@ public class MallAppController {
         FdUser user = userService.requireActiveUser(authorization);
         return Result.OK(tradeService.saveAddress(user, body));
     }
+
+    @AutoLog(value = "App删除收货地址")
 
     @Operation(summary = "删除收货地址")
     @PostMapping("/addresses/{id}/delete")
@@ -105,6 +118,8 @@ public class MallAppController {
         return Result.OK("已删除");
     }
 
+    @AutoLog(value = "App提交订单")
+
     @Operation(summary = "提交订单")
     @PostMapping("/orders")
     public Result<CoMallOrder> create(@RequestHeader("Authorization") String authorization,
@@ -114,6 +129,8 @@ public class MallAppController {
         log.info("商城下单 orderNo={} status={}", order.getOrderNo(), order.getStatus());
         return Result.OK(order);
     }
+
+    @AutoLog(value = "App我的订单")
 
     @Operation(summary = "我的订单")
     @GetMapping("/orders")
@@ -132,6 +149,8 @@ public class MallAppController {
         return Result.OK(page);
     }
 
+    @AutoLog(value = "App订单详情")
+
     @Operation(summary = "订单详情")
     @GetMapping("/orders/{id}")
     public Result<CoMallOrder> order(@RequestHeader("Authorization") String authorization,
@@ -146,6 +165,8 @@ public class MallAppController {
         return Result.OK(order);
     }
 
+    @AutoLog(value = "App商城华为支付验单")
+
     @Operation(summary = "商城华为支付验单")
     @PostMapping("/orders/{id}/iap/verify")
     public Result<CoMallOrder> verifyIap(@RequestHeader("Authorization") String authorization,
@@ -158,6 +179,8 @@ public class MallAppController {
         return Result.OK(order);
     }
 
+    @AutoLog(value = "App商城华为支付恢复验单")
+
     @Operation(summary = "商城华为支付恢复验单")
     @PostMapping("/iap/verify")
     public Result<CoMallOrder> verifyIapRestore(@RequestHeader("Authorization") String authorization,
@@ -169,6 +192,8 @@ public class MallAppController {
         return Result.OK(order);
     }
 
+    @AutoLog(value = "App取消订单")
+
     @Operation(summary = "取消订单")
     @PostMapping("/orders/{id}/cancel")
     public Result<CoMallOrder> cancel(@RequestHeader("Authorization") String authorization,
@@ -176,6 +201,8 @@ public class MallAppController {
         FdUser user = userService.requireActiveUser(authorization);
         return Result.OK(tradeService.cancel(user, id));
     }
+
+    @AutoLog(value = "App确认收货")
 
     @Operation(summary = "确认收货")
     @PostMapping("/orders/{id}/confirm")

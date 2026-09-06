@@ -1,6 +1,7 @@
 package org.jeecg.modules.member.controller.app;
 
 import io.swagger.v3.oas.annotations.Operation;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,17 +29,23 @@ public class MemberAppController {
 
     private final MemberAppService memberAppService;
 
+    @AutoLog(value = "App当前会员状态与 AI 额度")
+
     @Operation(summary = "当前会员状态与 AI 额度")
     @GetMapping("/me")
     public Result<MemberMeVO> me(@RequestHeader("Authorization") String authorization) {
         return Result.ok(memberAppService.me(authorization));
     }
 
+    @AutoLog(value = "App上架套餐")
+
     @Operation(summary = "上架套餐")
     @GetMapping("/plans")
     public Result<List<MemberPlanVO>> plans() {
         return Result.ok(memberAppService.listOnSalePlans());
     }
+
+    @AutoLog(value = "App华为 IAP 验单发货")
 
     @Operation(summary = "华为 IAP 验单发货")
     @PostMapping("/iap/verify")
@@ -47,6 +54,8 @@ public class MemberAppController {
         log.info("IAP 验单 productId={}", dto == null ? "" : dto.getProductId());
         return Result.ok(memberAppService.verify(authorization, dto));
     }
+
+    @AutoLog(value = "App恢复购买")
 
     @Operation(summary = "恢复购买")
     @PostMapping("/iap/restore")
@@ -57,6 +66,8 @@ public class MemberAppController {
         }
         return Result.ok(memberAppService.verify(authorization, dto));
     }
+
+    @AutoLog(value = "App华为 IAP 关键事件通知")
 
     @Operation(summary = "华为 IAP 关键事件通知")
     @PostMapping("/iap/notify")

@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jeecg.common.api.vo.Result;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import org.jeecg.modules.blog.dto.BlogCommentPostDTO;
 import org.jeecg.modules.blog.dto.BlogCommentVoteDTO;
 import org.jeecg.modules.blog.service.BlogAppService;
@@ -39,12 +40,14 @@ public class BlogAppController {
     private final BlogAppService blogAppService;
     private final BlogCommentAppService commentAppService;
 
+    @AutoLog(value = "App专栏-分类")
     @Operation(summary = "专栏分类")
     @GetMapping("/categories")
     public Result<List<BlogCategoryVo>> categories() {
         return Result.OK(blogAppService.categories());
     }
 
+    @AutoLog(value = "App专栏-文章列表")
     @Operation(summary = "专栏文章列表")
     @GetMapping("/articles")
     public Result<IPage<BlogArticleListVo>> articles(@RequestParam(required = false) String categoryId,
@@ -54,6 +57,7 @@ public class BlogAppController {
         return Result.OK(blogAppService.articles(categoryId, q, pageNo, pageSize));
     }
 
+    @AutoLog(value = "App专栏-文章详情")
     @Operation(summary = "专栏文章详情")
     @GetMapping("/articles/{id}")
     public Result<BlogArticleDetailVo> detail(@PathVariable String id,
@@ -61,6 +65,7 @@ public class BlogAppController {
         return Result.OK(blogAppService.detail(id, authorization));
     }
 
+    @AutoLog(value = "App专栏-点赞")
     @Operation(summary = "点赞/取消点赞")
     @PostMapping("/articles/{id}/like")
     public Result<BlogToggleVo> like(@PathVariable String id,
@@ -68,6 +73,7 @@ public class BlogAppController {
         return Result.OK(blogAppService.toggleLike(id, authorization));
     }
 
+    @AutoLog(value = "App专栏-收藏")
     @Operation(summary = "收藏/取消收藏")
     @PostMapping("/articles/{id}/favorite")
     public Result<BlogToggleVo> favorite(@PathVariable String id,
@@ -75,6 +81,7 @@ public class BlogAppController {
         return Result.OK(blogAppService.toggleFavorite(id, authorization));
     }
 
+    @AutoLog(value = "App专栏-收藏列表")
     @Operation(summary = "我收藏的专栏")
     @GetMapping("/favorites")
     public Result<List<BlogArticleListVo>> favorites(@RequestHeader("Authorization") String authorization) {
@@ -82,6 +89,7 @@ public class BlogAppController {
         return Result.OK(blogAppService.listFavorites(authorization));
     }
 
+    @AutoLog(value = "App专栏-评论列表")
     @Operation(summary = "专栏评论列表")
     @GetMapping("/articles/{id}/comments")
     public Result<List<BlogCommentVo>> comments(@PathVariable String id,
@@ -91,6 +99,7 @@ public class BlogAppController {
         return Result.OK(list);
     }
 
+    @AutoLog(value = "App专栏-发表评论")
     @Operation(summary = "发表专栏评论")
     @PostMapping("/articles/{id}/comments")
     public Result<BlogCommentVo> postComment(@PathVariable String id,
@@ -100,6 +109,7 @@ public class BlogAppController {
         return Result.OK(commentAppService.post(id, authorization, dto, IpUtils.getIpAddr(request)));
     }
 
+    @AutoLog(value = "App专栏-评论点赞")
     @Operation(summary = "专栏评论点赞/踩")
     @PostMapping("/comments/vote")
     public Result<BlogCommentVoteVo> voteComment(@RequestHeader("Authorization") String authorization,
@@ -107,6 +117,7 @@ public class BlogAppController {
         return Result.OK(commentAppService.vote(authorization, dto));
     }
 
+    @AutoLog(value = "App专栏-删评论")
     @Operation(summary = "删除自己的专栏评论")
     @PostMapping("/comments/{id}/delete")
     public Result<String> deleteOwnComment(@RequestHeader("Authorization") String authorization, @PathVariable String id) {

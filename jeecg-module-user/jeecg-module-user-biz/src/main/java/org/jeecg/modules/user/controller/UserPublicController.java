@@ -1,6 +1,7 @@
 package org.jeecg.modules.user.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import org.jeecg.common.api.vo.Result;
@@ -19,6 +20,8 @@ public class UserPublicController {
 
     @Resource
     private IFdUserService userService;
+
+    @AutoLog(value = "App用户简要信息")
 
     @Operation(summary = "用户简要信息")
     @GetMapping("/brief/{userId}")

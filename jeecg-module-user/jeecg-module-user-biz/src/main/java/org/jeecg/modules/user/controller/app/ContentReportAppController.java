@@ -1,6 +1,7 @@
 package org.jeecg.modules.user.controller.app;
 
 import io.swagger.v3.oas.annotations.Operation;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class ContentReportAppController {
 
     private final CoContentReportService contentReportService;
+
+    @AutoLog(value = "App提交内容举报")
 
     @Operation(summary = "提交内容举报")
     @PostMapping

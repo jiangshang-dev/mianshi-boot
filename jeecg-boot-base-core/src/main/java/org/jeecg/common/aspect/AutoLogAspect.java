@@ -13,10 +13,13 @@ import org.jeecg.common.api.dto.LogDTO;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.common.aspect.annotation.AutoLog;
 import org.jeecg.common.constant.CommonConstant;
+import org.jeecg.common.constant.enums.ClientTerminalTypeEnum;
 import org.jeecg.common.constant.enums.ModuleType;
 import org.jeecg.common.constant.enums.OperateTypeEnum;
 import org.jeecg.modules.base.service.BaseCommonService;
+import org.jeecg.common.system.util.JwtUtil;
 import org.jeecg.common.system.vo.LoginUser;
+import org.jeecg.common.util.BrowserUtils;
 import org.jeecg.common.util.IpUtils;
 import org.jeecg.common.util.SpringContextUtils;
 import org.jeecg.common.util.oConvertUtils;
@@ -97,20 +100,60 @@ public class AutoLogAspect {
         HttpServletRequest request = SpringContextUtils.getHttpServletRequest();
         //请求的参数
         dto.setRequestParam(getReqestParams(request,joinPoint));
+        dto.setRequestUrl(request.getRequestURI());
+        dto.setRequestType(request.getMethod());
         //设置IP地址
         dto.setIp(IpUtils.getIpAddr(request));
-        //获取登录用户信息
-        LoginUser sysUser = (LoginUser) SecurityUtils.getSubject().getPrincipal();
+        fillClientType(dto, request);
+        //获取登录用户信息（后台 Shiro；App 走官方 JwtUtil 解析 Authorization）
+        LoginUser sysUser = null;
+        try {
+            sysUser = (LoginUser) SecurityUtils.getSubject().getPrincipal();
+        } catch (Exception ignored) {
+        }
         if(sysUser!=null){
             dto.setUserid(sysUser.getUsername());
             dto.setUsername(sysUser.getRealname());
-
+        } else {
+            fillAppOrAnonymousUser(dto, request);
         }
         //耗时
         dto.setCostTime(time);
         dto.setCreateTime(new Date());
         //保存系统日志
         baseCommonService.addLog(dto);
+    }
+
+    private void fillClientType(LogDTO dto, HttpServletRequest request) {
+        try {
+            if (BrowserUtils.isDesktop(request)) {
+                dto.setClientType(ClientTerminalTypeEnum.PC.getKey());
+            } else {
+                dto.setClientType(ClientTerminalTypeEnum.APP.getKey());
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void fillAppOrAnonymousUser(LogDTO dto, HttpServletRequest request) {
+        try {
+            String token = request.getHeader(CommonConstant.X_ACCESS_TOKEN);
+            if (oConvertUtils.isEmpty(token)) {
+                token = request.getHeader("Authorization");
+            }
+            if (oConvertUtils.isNotEmpty(token) && token.regionMatches(true, 0, "Bearer ", 0, 7)) {
+                token = token.substring(7).trim();
+            }
+            String username = oConvertUtils.isEmpty(token) ? null : JwtUtil.getUsername(token);
+            if (oConvertUtils.isNotEmpty(username)) {
+                dto.setUserid(username);
+                dto.setUsername(username);
+                return;
+            }
+        } catch (Exception ignored) {
+        }
+        dto.setUserid("anonymous");
+        dto.setUsername("匿名用户");
     }
 
 

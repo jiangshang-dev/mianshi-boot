@@ -1,6 +1,7 @@
 package org.jeecg.modules.mianshi.controller.app;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
@@ -27,6 +28,8 @@ public class CoUserFavoriteAppController {
 
     private final CoUserFavoriteService favoriteService;
 
+    @AutoLog(value = "App收藏题目列表")
+
     @Operation(summary = "收藏题目列表")
     @GetMapping
     public Result<List<CoUserFavorite>> list(@RequestParam String userId) {
@@ -37,6 +40,8 @@ public class CoUserFavoriteAppController {
                 .eq(CoUserFavorite::getUserId, userId)
                 .orderByDesc(CoUserFavorite::getCreateTime)));
     }
+
+    @AutoLog(value = "App收藏题目")
 
     @Operation(summary = "收藏题目")
     @PostMapping
@@ -56,6 +61,8 @@ public class CoUserFavoriteAppController {
         return Result.OK(vo(true, req.getQuestionId()));
     }
 
+    @AutoLog(value = "App取消收藏题目")
+
     @Operation(summary = "取消收藏题目")
     @DeleteMapping
     public Result<FavoriteToggleVo> remove(@RequestParam String userId, @RequestParam String questionId) {
@@ -67,6 +74,8 @@ public class CoUserFavoriteAppController {
                 .eq(CoUserFavorite::getQuestionId, questionId));
         return Result.OK(vo(false, questionId));
     }
+
+    @AutoLog(value = "App切换题目收藏")
 
     @Operation(summary = "切换题目收藏")
     @PostMapping("/toggle")

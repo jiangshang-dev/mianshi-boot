@@ -1,6 +1,7 @@
 package org.jeecg.modules.mianshi.controller.app;
 
 import io.swagger.v3.oas.annotations.Operation;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.api.vo.Result;
@@ -23,6 +24,8 @@ public class CoInboxAppController {
 
     private final CoInboxService inboxService;
 
+    @AutoLog(value = "App站内信列表")
+
     @Operation(summary = "站内信列表")
     @GetMapping("/list")
     public Result<List<CoInboxItemVo>> list(@RequestParam String userId) {
@@ -31,6 +34,8 @@ public class CoInboxAppController {
         }
         return Result.OK(inboxService.listForUser(userId));
     }
+
+    @AutoLog(value = "App站内信未读数")
 
     @Operation(summary = "站内信未读数")
     @GetMapping("/unreadCount")
@@ -41,6 +46,8 @@ public class CoInboxAppController {
         return Result.OK(inboxService.unreadCount(userId));
     }
 
+    @AutoLog(value = "App标记站内信已读")
+
     @Operation(summary = "标记站内信已读")
     @PostMapping("/read")
     public Result<String> read(@RequestBody Map<String, String> body) {
@@ -49,6 +56,8 @@ public class CoInboxAppController {
         inboxService.markRead(userId, id);
         return Result.OK("ok");
     }
+
+    @AutoLog(value = "App站内信全部已读")
 
     @Operation(summary = "站内信全部已读")
     @PostMapping("/readAll")

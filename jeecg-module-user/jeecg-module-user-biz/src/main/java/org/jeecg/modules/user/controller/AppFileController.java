@@ -1,6 +1,7 @@
 package org.jeecg.modules.user.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
@@ -41,6 +42,8 @@ public class AppFileController {
 
     @Value("${jeecg.uploadType:local}")
     private String uploadType;
+
+    @AutoLog(value = "App文件上传")
 
     @Operation(summary = "App文件上传")
     @PostMapping("/user/upload")

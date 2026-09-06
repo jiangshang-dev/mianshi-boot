@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jeecg.common.api.vo.Result;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import org.jeecg.modules.forum.dto.ForumPostCreateDTO;
 import org.jeecg.modules.forum.dto.ForumReplyCreateDTO;
 import org.jeecg.modules.forum.service.ForumAppService;
@@ -36,12 +37,14 @@ public class ForumAppController {
 
     private final ForumAppService forumAppService;
 
+    @AutoLog(value = "App广场-分类")
     @Operation(summary = "广场分类")
     @GetMapping("/categories")
     public Result<List<ForumCategoryVo>> categories() {
         return Result.OK(forumAppService.categories());
     }
 
+    @AutoLog(value = "App广场-主帖列表")
     @Operation(summary = "广场主帖列表")
     @GetMapping("/posts")
     public Result<IPage<ForumPostListVo>> posts(@RequestParam(required = false) String categoryId,
@@ -54,12 +57,14 @@ public class ForumAppController {
         return Result.OK(forumAppService.posts(categoryId, pageNo, pageSize, sort, keyword, authorization));
     }
 
+    @AutoLog(value = "App广场-主帖详情")
     @Operation(summary = "广场主帖详情")
     @GetMapping("/posts/{id}")
     public Result<ForumPostDetailVo> detail(@PathVariable String id, @RequestHeader(value = "Authorization", required = false) String authorization) {
         return Result.OK(forumAppService.detail(id, authorization));
     }
 
+    @AutoLog(value = "App广场-发主帖")
     @Operation(summary = "发主帖")
     @PostMapping("/posts")
     public Result<ForumPostDetailVo> createPost(@RequestHeader("Authorization") String authorization,
@@ -68,6 +73,7 @@ public class ForumAppController {
         return Result.OK(forumAppService.createPost(authorization, dto, IpUtils.getIpAddr(request)));
     }
 
+    @AutoLog(value = "App广场-删主帖")
     @Operation(summary = "删除自己的主帖")
     @PostMapping("/posts/{id}/delete")
     public Result<String> deletePost(@RequestHeader("Authorization") String authorization, @PathVariable String id) {
@@ -75,6 +81,7 @@ public class ForumAppController {
         return Result.OK("ok");
     }
 
+    @AutoLog(value = "App广场-回帖")
     @Operation(summary = "回帖")
     @PostMapping("/replies")
     public Result<ForumReplyVo> createReply(@RequestHeader("Authorization") String authorization,
@@ -83,6 +90,7 @@ public class ForumAppController {
         return Result.OK(forumAppService.createReply(authorization, dto, IpUtils.getIpAddr(request)));
     }
 
+    @AutoLog(value = "App广场-删回帖")
     @Operation(summary = "删除自己的回帖")
     @PostMapping("/replies/{id}/delete")
     public Result<String> deleteReply(@RequestHeader("Authorization") String authorization, @PathVariable String id) {
@@ -90,6 +98,7 @@ public class ForumAppController {
         return Result.OK("ok");
     }
 
+    @AutoLog(value = "App广场-点赞")
     @Operation(summary = "点赞主帖或回帖")
     @PostMapping("/like")
     public Result<ForumToggleVo> like(@RequestHeader("Authorization") String authorization,
@@ -97,12 +106,14 @@ public class ForumAppController {
         return Result.OK(forumAppService.toggleLike(authorization, targetType, targetId));
     }
 
+    @AutoLog(value = "App广场-收藏")
     @Operation(summary = "收藏/取消收藏主帖")
     @PostMapping("/posts/{id}/favorite")
     public Result<ForumToggleVo> favorite(@RequestHeader("Authorization") String authorization, @PathVariable String id) {
         return Result.OK(forumAppService.toggleFavorite(authorization, id));
     }
 
+    @AutoLog(value = "App广场-收藏列表")
     @Operation(summary = "我收藏的广场帖")
     @GetMapping("/favorites")
     public Result<List<ForumPostListVo>> favorites(@RequestHeader("Authorization") String authorization) {

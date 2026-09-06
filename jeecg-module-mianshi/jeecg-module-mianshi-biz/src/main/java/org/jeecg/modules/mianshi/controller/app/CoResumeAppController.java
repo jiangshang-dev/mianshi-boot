@@ -1,6 +1,7 @@
 package org.jeecg.modules.mianshi.controller.app;
 
 import io.swagger.v3.oas.annotations.Operation;
+import org.jeecg.common.aspect.annotation.AutoLog;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -43,6 +44,8 @@ public class CoResumeAppController {
     @Value("${jeecg.uploadType}")
     private String uploadType;
 
+    @AutoLog(value = "App当前简历")
+
     @Operation(summary = "当前简历")
     @GetMapping("/current")
     public Result<AppResumeVo> current(@RequestParam String userId) {
@@ -59,6 +62,7 @@ public class CoResumeAppController {
     /**
      * 上传真实文件：内部调用 {@link CommonUtils#upload} / {@link CommonUtils#uploadLocal}。
      */
+    @AutoLog(value = "App上传简历文件")
     @Operation(summary = "上传简历文件")
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Result<AppResumeVo> upload(@RequestParam String userId, @RequestParam("file") MultipartFile file) {
@@ -103,6 +107,8 @@ public class CoResumeAppController {
         return Result.OK(toVo(saved));
     }
 
+    @AutoLog(value = "App保存当前简历")
+
     @Operation(summary = "保存当前简历")
     @PostMapping("/current")
     public Result<AppResumeVo> save(@RequestBody AppResumeSaveRequest req) {
@@ -119,6 +125,8 @@ public class CoResumeAppController {
         );
         return Result.OK(toVo(saved));
     }
+
+    @AutoLog(value = "App清除当前简历")
 
     @Operation(summary = "清除当前简历")
     @PostMapping("/clear")
