@@ -18,6 +18,9 @@ import org.jeecg.modules.mianshi.entity.CoCategory;
 import org.jeecg.modules.mianshi.entity.CoQuestion;
 import org.jeecg.modules.mianshi.service.CoCategoryService;
 import org.jeecg.modules.mianshi.service.CoQuestionService;
+import org.jeecg.modules.search.dto.SearchSyncMessage;
+import org.jeecg.modules.search.mq.SearchSyncProducer;
+import org.jeecg.modules.search.util.SearchSyncMessages;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.ModelAndView;
@@ -32,6 +35,10 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
 
     @Autowired
     private CoCategoryService categoryService;
+
+    /** 题目增删改后发 MQ 更新 ES */
+    @Autowired
+    private SearchSyncProducer searchSyncProducer;
 
     @Operation(summary = "题目管理-分页列表")
     @GetMapping("/list")
@@ -55,6 +62,8 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
         fillCategory(entity, true);
         service.save(entity);
         categoryService.refreshArticleCount(entity.getCategoryId());
+        // 同步题目到搜索索引
+        publishQuestionSearch(entity);
         return Result.OK("添加成功!");
     }
 
@@ -72,6 +81,8 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
                 && !old.getCategoryId().equals(entity.getCategoryId())) {
             categoryService.refreshArticleCount(old.getCategoryId());
         }
+        // 编辑后同步搜索索引
+        publishQuestionSearch(service.getById(entity.getId()));
         return Result.OK("编辑成功!");
     }
 
@@ -84,6 +95,8 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
         if (old != null) {
             categoryService.refreshArticleCount(old.getCategoryId());
         }
+        // 删除题目索引
+        searchSyncProducer.sendDelete(SearchSyncMessage.TYPE_QUESTION, id);
         return Result.OK("删除成功!");
     }
 
@@ -99,6 +112,10 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
                 .filter(StringUtils::isNotBlank)
                 .distinct()
                 .forEach(categoryService::refreshArticleCount);
+        // 批量删除索引
+        for (String id : idList) {
+            searchSyncProducer.sendDelete(SearchSyncMessage.TYPE_QUESTION, id);
+        }
         return Result.OK("批量删除成功!");
     }
 
@@ -142,6 +159,17 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
         if (cat != null) {
             entity.setCategoryName(cat.getName());
         }
+    }
+
+    /**
+     * 题目写入/更新搜索索引 MQ
+     */
+    private void publishQuestionSearch(CoQuestion q) {
+        if (q == null || StringUtils.isBlank(q.getId())) {
+            return;
+        }
+        searchSyncProducer.sendSave(SearchSyncMessages.question(
+                q.getId(), q.getTitle(), q.getContent(), q.getTags(), q.getCategoryName(), q.getStatus()));
     }
 
     private QueryWrapper<CoQuestion> buildQuery(CoQuestion query, HttpServletRequest req) {

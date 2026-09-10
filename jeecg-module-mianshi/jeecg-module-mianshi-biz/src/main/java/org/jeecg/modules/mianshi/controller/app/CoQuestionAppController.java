@@ -29,13 +29,6 @@ public class CoQuestionAppController {
         return Result.OK(questionService.listHot(limit));
     }
 
-    @AutoLog(value = "App题目-搜索")
-    @Operation(summary = "App首页全局搜索题目")
-    @GetMapping("/search")
-    public Result<List<QuestionAppVo>> search(@RequestParam("q") String q) {
-        return Result.OK(questionService.search(q));
-    }
-
     @AutoLog(value = "App题目-详情")
     @Operation(summary = "题目详情")
     @GetMapping("/{id}")

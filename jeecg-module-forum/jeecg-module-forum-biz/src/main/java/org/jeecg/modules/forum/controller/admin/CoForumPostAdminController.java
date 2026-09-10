@@ -17,6 +17,9 @@ import org.jeecg.modules.forum.entity.CoForumPost;
 import org.jeecg.modules.forum.service.CoForumCategoryService;
 import org.jeecg.modules.forum.service.CoForumPostService;
 import org.jeecg.modules.forum.service.ForumPostRewardService;
+import org.jeecg.modules.search.dto.SearchSyncMessage;
+import org.jeecg.modules.search.mq.SearchSyncProducer;
+import org.jeecg.modules.search.util.SearchSyncMessages;
 import org.jeecg.modules.user.entity.FdUser;
 import org.jeecg.modules.user.service.IFdUserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +52,10 @@ public class CoForumPostAdminController extends JeecgController<CoForumPost, CoF
     @Autowired
     private ForumPostRewardService forumPostRewardService;
 
+    /** 广场主帖增删改后发 MQ，供 ES 搜索索引消费 */
+    @Autowired
+    private SearchSyncProducer searchSyncProducer;
+
     @Operation(summary = "广场主帖-分页列表")
     @GetMapping("/list")
     public Result<IPage<CoForumPost>> list(CoForumPost query,
@@ -76,6 +83,8 @@ public class CoForumPostAdminController extends JeecgController<CoForumPost, CoF
         CoForumPost latest = service.getById(entity.getId());
         if (latest != null) {
             forumPostRewardService.onApproved(latest);
+            // 编辑/审核后同步搜索（PUBLIC=1 可搜，PENDING/REJECTED 消费端会删）
+            publishForumSearch(latest);
         }
         log.info("编辑广场主帖 id={} pinned={} status={}", entity.getId(), entity.getPinned(), entity.getStatus());
         return Result.OK("编辑成功!");
@@ -100,6 +109,8 @@ public class CoForumPostAdminController extends JeecgController<CoForumPost, CoF
     @DeleteMapping("/delete")
     public Result<String> delete(@RequestParam String id) {
         service.removeById(id);
+        // 删除广场帖：通知 ES 删文档
+        searchSyncProducer.sendDelete(SearchSyncMessage.TYPE_FORUM, id);
         return Result.OK("删除成功!");
     }
 
@@ -107,7 +118,12 @@ public class CoForumPostAdminController extends JeecgController<CoForumPost, CoF
     @Operation(summary = "广场主帖-批量删除")
     @DeleteMapping("/deleteBatch")
     public Result<String> deleteBatch(@RequestParam String ids) {
-        service.removeByIds(Arrays.asList(ids.split(",")));
+        java.util.List<String> idList = Arrays.asList(ids.split(","));
+        service.removeByIds(idList);
+        // 批量删除逐条发 MQ
+        for (String id : idList) {
+            searchSyncProducer.sendDelete(SearchSyncMessage.TYPE_FORUM, id);
+        }
         return Result.OK("批量删除成功!");
     }
 
@@ -150,5 +166,32 @@ public class CoForumPostAdminController extends JeecgController<CoForumPost, CoF
                 row.setNickname(StringUtils.defaultIfBlank(user.getNickname(), user.getUsername()));
             }
         }
+    }
+
+    /**
+     * 组装广场搜索消息并投递 MQ
+     */
+    private void publishForumSearch(CoForumPost post) {
+        // 空对象不处理
+        if (post == null || StringUtils.isBlank(post.getId())) {
+            return;
+        }
+        // 解析分类名
+        String catName = post.getCategoryName();
+        if (StringUtils.isBlank(catName) && StringUtils.isNotBlank(post.getCategoryId())) {
+            CoForumCategory cat = categoryService.getById(post.getCategoryId());
+            catName = cat != null ? cat.getName() : "";
+        }
+        // 解析昵称
+        String nickname = post.getNickname();
+        if (StringUtils.isBlank(nickname) && post.getUserId() != null) {
+            FdUser user = userService.getById(post.getUserId());
+            if (user != null) {
+                nickname = StringUtils.defaultIfBlank(user.getNickname(), user.getUsername());
+            }
+        }
+        // 发 SAVE（仅 STATUS_PUBLIC=1 可搜，其它消费端会删）
+        searchSyncProducer.sendSave(SearchSyncMessages.forum(
+                post.getId(), post.getTitle(), post.getContent(), nickname, catName, post.getStatus()));
     }
 }

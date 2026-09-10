@@ -24,6 +24,9 @@ import org.jeecg.modules.forum.vo.ForumPostDetailVo;
 import org.jeecg.modules.forum.vo.ForumPostListVo;
 import org.jeecg.modules.forum.vo.ForumReplyVo;
 import org.jeecg.modules.forum.vo.ForumToggleVo;
+import org.jeecg.modules.search.dto.SearchSyncMessage;
+import org.jeecg.modules.search.mq.SearchSyncProducer;
+import org.jeecg.modules.search.util.SearchSyncMessages;
 import org.jeecg.modules.user.entity.FdUser;
 import org.jeecg.modules.user.service.IFdUserService;
 import org.springframework.stereotype.Service;
@@ -59,6 +62,8 @@ public class ForumAppService {
     private final CoForumFavoriteService favoriteService;
     private final IFdUserService userService;
     private final MqProducer producer;
+    /** 广场发帖/删帖后同步搜索索引 */
+    private final SearchSyncProducer searchSyncProducer;
 
     /** 广场话题列表。 */
     public List<ForumCategoryVo> categories() {
@@ -252,6 +257,8 @@ public class ForumAppService {
         post.setIpAddress(StringUtils.trimToEmpty(ipAddress));
         postService.save(post);
         log.info("广场发帖 id={} user={} status=pending", post.getId(), user.getId());
+        // PENDING 不可搜，仍发 SAVE 让消费端按 status 处理
+        publishForumSearch(post, displayName(user), cat.getName());
         producer.producer(MessageEntity.MessageType.FORUM_POST, post.getId(), post.getTitle() + "\n" + post.getContent());
         return toCreatedVo(post, user, cat.getName(), MessageEntity.HINT_PENDING);
     }
@@ -285,6 +292,8 @@ public class ForumAppService {
         replyService.remove(new LambdaQueryWrapper<CoForumReply>()
                 .eq(CoForumReply::getPostId, id));
         postService.removeById(id);
+        // 用户删帖：从搜索索引删除
+        searchSyncProducer.sendDelete(SearchSyncMessage.TYPE_FORUM, id);
         log.info("广场删帖 id={} user={}", id, user.getId());
     }
 
@@ -776,5 +785,16 @@ public class ForumAppService {
 
     private static int nvl(Integer value) {
         return value == null ? 0 : value;
+    }
+
+    /**
+     * 广场帖写入/更新搜索索引 MQ（仅 STATUS_PUBLIC=1 可搜）
+     */
+    private void publishForumSearch(CoForumPost post, String nickname, String categoryName) {
+        if (post == null || StringUtils.isBlank(post.getId())) {
+            return;
+        }
+        searchSyncProducer.sendSave(SearchSyncMessages.forum(
+                post.getId(), post.getTitle(), post.getContent(), nickname, categoryName, post.getStatus()));
     }
 }

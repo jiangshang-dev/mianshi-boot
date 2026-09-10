@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.exception.JeecgBootException;
+import org.jeecg.common.util.IdGeneratorUtil;
 import org.jeecg.modules.base.mq.MessageEntity;
 import org.jeecg.modules.base.mq.MqProducer;
 import org.jeecg.modules.blog.dto.BlogCommentPostDTO;
@@ -15,7 +16,6 @@ import org.jeecg.modules.blog.entity.CoBlogComment;
 import org.jeecg.modules.blog.entity.CoBlogCommentVote;
 import org.jeecg.modules.blog.mapper.CoBlogArticleMapper;
 import org.jeecg.modules.blog.mapper.CoBlogCommentVoteMapper;
-import org.jeecg.modules.blog.util.BlogIds;
 import org.jeecg.modules.blog.vo.BlogCommentVo;
 import org.jeecg.modules.blog.vo.BlogCommentVoteRow;
 import org.jeecg.modules.blog.vo.BlogCommentVoteVo;
@@ -108,7 +108,7 @@ public class BlogCommentAppService {
         }
         Date now = new Date();
         CoBlogComment row = new CoBlogComment();
-        row.setId(BlogIds.snowflake());
+        row.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
         row.setCreateTime(now);
         row.setUpdateTime(now);
         row.setArticleId(articleId);
@@ -168,7 +168,7 @@ public class BlogCommentAppService {
         Date now = new Date();
         if (existing == null) {
             CoBlogCommentVote row = new CoBlogCommentVote();
-            row.setId(BlogIds.snowflake());
+            row.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
             row.setCommentId(dto.getCommentId());
             row.setUserId(user.getId());
             row.setVote(action);

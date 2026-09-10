@@ -13,12 +13,15 @@ import org.jeecg.common.aspect.annotation.AutoLog;
 import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.system.base.controller.JeecgController;
 import org.jeecg.common.system.query.QueryGenerator;
+import org.jeecg.common.util.IdGeneratorUtil;
 import org.jeecg.modules.blog.entity.CoBlogArticle;
 import org.jeecg.modules.blog.entity.CoBlogCategory;
 import org.jeecg.modules.blog.service.CoBlogArticleService;
 import org.jeecg.modules.blog.service.CoBlogCategoryService;
 import org.jeecg.common.util.IpUtils;
-import org.jeecg.modules.blog.util.BlogIds;
+import org.jeecg.modules.search.dto.SearchSyncMessage;
+import org.jeecg.modules.search.mq.SearchSyncProducer;
+import org.jeecg.modules.search.util.SearchSyncMessages;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,6 +47,10 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
     @Autowired
     private CoBlogCategoryService categoryService;
 
+    /** 专栏增删改后发 MQ，供 ES 搜索索引消费 */
+    @Autowired
+    private SearchSyncProducer searchSyncProducer;
+
     @Operation(summary = "专栏文章-分页列表")
     @GetMapping("/list")
     public Result<IPage<CoBlogArticle>> list(CoBlogArticle query,
@@ -66,6 +73,8 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
         fillDefaults(entity, true);
         entity.setIpAddress(IpUtils.getIpAddr(request));
         service.save(entity);
+        // 新增后同步搜索索引
+        publishBlogSearch(entity);
         log.info("新增专栏文章 id={} title={} vip={} rec={}", entity.getId(), entity.getTitle(),
                 entity.getVipOnly(), entity.getRecommend());
         return Result.OK("添加成功!");
@@ -85,6 +94,8 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
         if (StringUtils.isBlank(entity.getTitle())) {
             applyPartialFlags(db, entity);
             service.updateById(db);
+            // 局部更新也同步 ES
+            publishBlogSearch(db);
             log.info("专栏文章局部更新 id={} rec={} vip={}", db.getId(), db.getRecommend(), db.getVipOnly());
             return Result.OK("更新成功!");
         }
@@ -96,6 +107,8 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
             entity.setVipOnly(db.getVipOnly());
         }
         service.updateById(entity);
+        // 完整编辑后同步搜索索引
+        publishBlogSearch(service.getById(entity.getId()));
         return Result.OK("编辑成功!");
     }
 
@@ -144,6 +157,8 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
             db.setPublishTime(null);
         }
         service.updateById(db);
+        // 审核上下架：status=1 可搜，其它消费端会删索引
+        publishBlogSearch(db);
         log.info("专栏文章审核 id={} status={}", id, st);
         return Result.OK(st == 1 ? "已通过并上架" : (st == 2 ? "已驳回" : "已下架"));
     }
@@ -153,6 +168,8 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
     @DeleteMapping("/delete")
     public Result<String> delete(@RequestParam String id) {
         service.removeById(id);
+        // 删除专栏：通知 ES 删文档
+        searchSyncProducer.sendDelete(SearchSyncMessage.TYPE_BLOG, id);
         return Result.OK("删除成功!");
     }
 
@@ -160,7 +177,12 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
     @Operation(summary = "专栏文章-批量删除")
     @DeleteMapping("/deleteBatch")
     public Result<String> deleteBatch(@RequestParam String ids) {
-        service.removeByIds(Arrays.asList(ids.split(",")));
+        java.util.List<String> idList = Arrays.asList(ids.split(","));
+        service.removeByIds(idList);
+        // 批量删除逐条发 MQ
+        for (String id : idList) {
+            searchSyncProducer.sendDelete(SearchSyncMessage.TYPE_BLOG, id);
+        }
         return Result.OK("批量删除成功!");
     }
 
@@ -187,7 +209,7 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
 
     private void fillDefaults(CoBlogArticle entity, boolean isAdd) {
         if (isAdd && StringUtils.isBlank(entity.getId())) {
-            entity.setId(BlogIds.snowflake());
+            entity.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
         }
         if (StringUtils.isBlank(entity.getTitle())) {
             throw new JeecgBootException("请填写标题");
@@ -238,5 +260,25 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
         for (CoBlogArticle row : rows) {
             row.setCategoryName(names.getOrDefault(row.getCategoryId(), ""));
         }
+    }
+
+    /**
+     * 组装专栏搜索消息并投递 MQ
+     */
+    private void publishBlogSearch(CoBlogArticle article) {
+        // 空对象不处理
+        if (article == null || StringUtils.isBlank(article.getId())) {
+            return;
+        }
+        // 解析分类名
+        String catName = article.getCategoryName();
+        if (StringUtils.isBlank(catName) && StringUtils.isNotBlank(article.getCategoryId())) {
+            CoBlogCategory cat = categoryService.getById(article.getCategoryId());
+            catName = cat != null ? cat.getName() : "";
+        }
+        // 发 SAVE（status!=1 时消费端会转删除）
+        searchSyncProducer.sendSave(SearchSyncMessages.blog(
+                article.getId(), article.getTitle(), article.getSummary(), article.getAuthorName(),
+                catName, article.getCoverUrl(), article.getStatus()));
     }
 }

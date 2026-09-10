@@ -192,6 +192,9 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/api/category-groups/**", "anon");
         filterChainDefinitionMap.put("/api/questions", "anon");
         filterChainDefinitionMap.put("/api/questions/**", "anon");
+        // App 首页全局搜索（ES）
+        filterChainDefinitionMap.put("/api/search", "anon");
+        filterChainDefinitionMap.put("/api/search/**", "anon");
         // Fondia AI 助手：App 用 Authorization Bearer，自检用户态，不走 Jeecg X-Access-Token
         filterChainDefinitionMap.put("/api/ai/**", "anon");
         filterChainDefinitionMap.put("/api/resume", "anon");

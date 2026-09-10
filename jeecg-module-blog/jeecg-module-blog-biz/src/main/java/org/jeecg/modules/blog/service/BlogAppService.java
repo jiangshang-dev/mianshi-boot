@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.exception.JeecgBootException;
+import org.jeecg.common.util.IdGeneratorUtil;
 import org.jeecg.modules.blog.entity.CoBlogArticle;
 import org.jeecg.modules.blog.entity.CoBlogCategory;
 import org.jeecg.modules.blog.entity.CoBlogFavorite;
@@ -15,7 +16,6 @@ import org.jeecg.modules.blog.entity.CoBlogRead;
 import org.jeecg.modules.blog.dto.BlogSubmitDTO;
 import org.jeecg.modules.blog.mapper.CoBlogArticleMapper;
 import org.jeecg.modules.blog.mapper.CoBlogReadMapper;
-import org.jeecg.modules.blog.util.BlogIds;
 import org.jeecg.modules.blog.vo.BlogArticleDetailVo;
 import org.jeecg.modules.blog.vo.BlogArticleListVo;
 import org.jeecg.modules.blog.vo.BlogCategoryVo;
@@ -23,6 +23,9 @@ import org.jeecg.modules.blog.vo.BlogSettingVo;
 import org.jeecg.modules.blog.vo.BlogToggleVo;
 import org.jeecg.modules.mall.api.PointsFacade;
 import org.jeecg.modules.member.api.AiQuotaFacade;
+import org.jeecg.modules.search.dto.SearchSyncMessage;
+import org.jeecg.modules.search.mq.SearchSyncProducer;
+import org.jeecg.modules.search.util.SearchSyncMessages;
 import org.jeecg.modules.user.entity.FdUser;
 import org.jeecg.modules.user.service.IFdUserService;
 import org.springframework.beans.factory.ObjectProvider;
@@ -52,6 +55,8 @@ public class BlogAppService {
     private final IFdUserService userService;
     private final PointsFacade pointsFacade;
     private final ObjectProvider<AiQuotaFacade> quotaFacade;
+    /** 专栏投稿/删除后同步搜索索引 */
+    private final SearchSyncProducer searchSyncProducer;
 
     public List<BlogCategoryVo> categories() {
         settingService.assertEnabled();
@@ -165,7 +170,7 @@ public class BlogAppService {
         boolean on;
         if (existing == null) {
             CoBlogLike row = new CoBlogLike();
-            row.setId(BlogIds.snowflake());
+            row.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
             row.setCreateTime(new Date());
             row.setArticleId(id);
             row.setUserId(user.getId());
@@ -197,7 +202,7 @@ public class BlogAppService {
         boolean on;
         if (existing == null) {
             CoBlogFavorite row = new CoBlogFavorite();
-            row.setId(BlogIds.snowflake());
+            row.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
             row.setCreateTime(new Date());
             row.setArticleId(id);
             row.setUserId(user.getId());
@@ -247,7 +252,7 @@ public class BlogAppService {
         boolean isAdd = StringUtils.isBlank(dto.getId());
         if (isAdd) {
             article = new CoBlogArticle();
-            article.setId(BlogIds.snowflake());
+            article.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
             article.setCreateTime(now);
             article.setViewCount(0);
             article.setLikeCount(0);
@@ -284,6 +289,8 @@ public class BlogAppService {
         } else {
             articleService.updateById(article);
         }
+        // 用户投稿：status=0 待审，同步后消费端不会入可搜索引
+        publishBlogSearch(article);
         log.info("用户投稿专栏 id={} user={} status=pending", article.getId(), user.getId());
         return toOwnerDetail(article);
     }
@@ -329,6 +336,8 @@ public class BlogAppService {
             throw new JeecgBootException("已上架专栏请联系管理员删除");
         }
         articleService.removeById(id);
+        // 用户删草稿：从搜索索引删除
+        searchSyncProducer.sendDelete(SearchSyncMessage.TYPE_BLOG, id);
         log.info("用户删除专栏草稿 id={} user={}", id, user.getId());
     }
 
@@ -377,7 +386,7 @@ public class BlogAppService {
         Date now = new Date();
         if (existing == null) {
             CoBlogRead row = new CoBlogRead();
-            row.setId(BlogIds.snowflake());
+            row.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
             row.setCreateTime(now);
             row.setArticleId(article.getId());
             row.setUserId(user.getId());
@@ -586,5 +595,22 @@ public class BlogAppService {
         vo.setPublishTime(article.getPublishTime() != null ? article.getPublishTime() : article.getCreateTime());
         vo.setIpAddress(StringUtils.defaultString(article.getIpAddress()));
         return vo;
+    }
+
+    /**
+     * 专栏写入/更新搜索索引 MQ
+     */
+    private void publishBlogSearch(CoBlogArticle article) {
+        if (article == null || StringUtils.isBlank(article.getId())) {
+            return;
+        }
+        String catName = "";
+        if (StringUtils.isNotBlank(article.getCategoryId())) {
+            CoBlogCategory cat = categoryService.getById(article.getCategoryId());
+            catName = cat != null ? cat.getName() : "";
+        }
+        searchSyncProducer.sendSave(SearchSyncMessages.blog(
+                article.getId(), article.getTitle(), article.getSummary(), article.getAuthorName(),
+                catName, article.getCoverUrl(), article.getStatus()));
     }
 }

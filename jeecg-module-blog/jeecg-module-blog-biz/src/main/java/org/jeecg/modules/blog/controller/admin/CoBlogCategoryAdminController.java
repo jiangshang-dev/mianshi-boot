@@ -13,11 +13,11 @@ import org.jeecg.common.aspect.annotation.AutoLog;
 import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.system.base.controller.JeecgController;
 import org.jeecg.common.system.query.QueryGenerator;
+import org.jeecg.common.util.IdGeneratorUtil;
 import org.jeecg.modules.blog.entity.CoBlogArticle;
 import org.jeecg.modules.blog.entity.CoBlogCategory;
 import org.jeecg.modules.blog.service.CoBlogArticleService;
 import org.jeecg.modules.blog.service.CoBlogCategoryService;
-import org.jeecg.modules.blog.util.BlogIds;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -115,7 +115,7 @@ public class CoBlogCategoryAdminController extends JeecgController<CoBlogCategor
 
     private void fillDefaults(CoBlogCategory entity, boolean isAdd) {
         if (isAdd && StringUtils.isBlank(entity.getId())) {
-            entity.setId(BlogIds.snowflake());
+            entity.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
         }
         if (StringUtils.isBlank(entity.getName())) {
             throw new JeecgBootException("请填写分类名");
