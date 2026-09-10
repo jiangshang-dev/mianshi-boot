@@ -16,6 +16,7 @@ import org.jeecg.modules.forum.entity.CoForumCategory;
 import org.jeecg.modules.forum.entity.CoForumPost;
 import org.jeecg.modules.forum.service.CoForumCategoryService;
 import org.jeecg.modules.forum.service.CoForumPostService;
+import org.jeecg.modules.forum.service.ForumPostRewardService;
 import org.jeecg.modules.user.entity.FdUser;
 import org.jeecg.modules.user.service.IFdUserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +46,8 @@ public class CoForumPostAdminController extends JeecgController<CoForumPost, CoF
     private CoForumCategoryService categoryService;
     @Autowired
     private IFdUserService userService;
+    @Autowired
+    private ForumPostRewardService forumPostRewardService;
 
     @Operation(summary = "广场主帖-分页列表")
     @GetMapping("/list")
@@ -70,6 +73,10 @@ public class CoForumPostAdminController extends JeecgController<CoForumPost, CoF
         }
         entity.setUpdateTime(new Date());
         service.updateById(entity);
+        CoForumPost latest = service.getById(entity.getId());
+        if (latest != null) {
+            forumPostRewardService.onApproved(latest);
+        }
         log.info("编辑广场主帖 id={} pinned={} status={}", entity.getId(), entity.getPinned(), entity.getStatus());
         return Result.OK("编辑成功!");
     }

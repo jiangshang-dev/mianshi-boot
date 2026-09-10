@@ -224,6 +224,9 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
             throw new JeecgBootException("账号或密码错误");
         }
 
+        applyClientSource(user, loginDTO.getClientSource(), false);
+        this.updateById(user);
+
         // 4. 生成登录Token（与邮箱登录一致）
         String token = generateToken(user);
         String refreshToken = generateRefreshToken(user);

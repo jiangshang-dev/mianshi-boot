@@ -15,7 +15,9 @@ import org.jeecg.common.system.base.controller.JeecgController;
 import org.jeecg.common.system.query.QueryGenerator;
 import org.jeecg.common.util.IdGeneratorUtil;
 import org.jeecg.modules.mall.entity.CoMallProduct;
+import org.jeecg.modules.mall.service.CoMallCategoryService;
 import org.jeecg.modules.mall.service.CoMallProductService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,6 +36,9 @@ import java.util.Date;
 @RequestMapping("/mianshi/mallProduct")
 public class CoMallProductAdminController extends JeecgController<CoMallProduct, CoMallProductService> {
 
+    @Autowired
+    private CoMallCategoryService categoryService;
+
     @Operation(summary = "商城商品-分页列表")
     @GetMapping("/list")
     public Result<IPage<CoMallProduct>> list(CoMallProduct query,
@@ -41,7 +46,9 @@ public class CoMallProductAdminController extends JeecgController<CoMallProduct,
                                              @RequestParam(name = "pageSize", defaultValue = "10") Integer pageSize,
                                              HttpServletRequest req) {
         QueryWrapper<CoMallProduct> qw = QueryGenerator.initQueryWrapper(query, req.getParameterMap());
-        return Result.OK(service.page(new Page<>(pageNo, pageSize), qw));
+        IPage<CoMallProduct> page = service.page(new Page<>(pageNo, pageSize), qw);
+        categoryService.fillNames(page.getRecords());
+        return Result.OK(page);
     }
 
     @AutoLog(value = "商城商品-添加")
@@ -86,6 +93,7 @@ public class CoMallProductAdminController extends JeecgController<CoMallProduct,
         if (entity == null) {
             return Result.error("未找到对应数据");
         }
+        categoryService.fillNames(java.util.Collections.singletonList(entity));
         return Result.OK(entity);
     }
 

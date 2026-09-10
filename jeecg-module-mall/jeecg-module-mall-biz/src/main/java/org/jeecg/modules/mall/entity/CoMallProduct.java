@@ -36,6 +36,11 @@ public class CoMallProduct implements Serializable {
     private String coverUrl;
     private String images;
     private String detail;
+    @Excel(name = "分类", width = 16)
+    private String categoryId;
+    @TableField(exist = false)
+    @Schema(description = "分类名称，列表接口回填")
+    private String categoryName;
     @Excel(name = "形态", width = 12)
     @Schema(description = "virtual/physical/pan")
     private String goodsType;

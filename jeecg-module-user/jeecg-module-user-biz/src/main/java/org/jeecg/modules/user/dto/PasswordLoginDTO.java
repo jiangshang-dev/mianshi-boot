@@ -19,4 +19,7 @@ public class PasswordLoginDTO {
     @NotBlank(message = "密码不能为空")
     @Schema(description = "密码", required = true)
     private String password;
+
+    @Schema(description = "登录端：harmony / ios / android / pc")
+    private String clientSource;
 }

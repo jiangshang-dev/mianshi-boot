@@ -9,6 +9,7 @@ import org.jeecg.common.api.vo.Result;
 import org.jeecg.common.aspect.annotation.AutoLog;
 import org.jeecg.modules.blog.dto.BlogCommentPostDTO;
 import org.jeecg.modules.blog.dto.BlogCommentVoteDTO;
+import org.jeecg.modules.blog.dto.BlogSubmitDTO;
 import org.jeecg.modules.blog.service.BlogAppService;
 import org.jeecg.modules.blog.service.BlogCommentAppService;
 import org.jeecg.modules.blog.vo.BlogArticleDetailVo;
@@ -87,6 +88,40 @@ public class BlogAppController {
     public Result<List<BlogArticleListVo>> favorites(@RequestHeader("Authorization") String authorization) {
         log.info("blog favorites");
         return Result.OK(blogAppService.listFavorites(authorization));
+    }
+
+    @AutoLog(value = "App专栏-投稿")
+    @Operation(summary = "用户投稿专栏（人工审核）")
+    @PostMapping("/articles")
+    public Result<BlogArticleDetailVo> submit(@RequestHeader("Authorization") String authorization,
+                                             @RequestBody BlogSubmitDTO dto,
+                                             HttpServletRequest request) {
+        return Result.OK(blogAppService.submit(authorization, dto, IpUtils.getIpAddr(request)));
+    }
+
+    @AutoLog(value = "App专栏-我的投稿")
+    @Operation(summary = "我投稿的专栏")
+    @GetMapping("/mine")
+    public Result<IPage<BlogArticleListVo>> mine(@RequestHeader("Authorization") String authorization,
+                                                @RequestParam(defaultValue = "1") Integer pageNo,
+                                                @RequestParam(defaultValue = "10") Integer pageSize) {
+        return Result.OK(blogAppService.mine(authorization, pageNo, pageSize));
+    }
+
+    @AutoLog(value = "App专栏-我的投稿详情")
+    @Operation(summary = "我投稿的专栏详情")
+    @GetMapping("/mine/{id}")
+    public Result<BlogArticleDetailVo> mineDetail(@RequestHeader("Authorization") String authorization,
+                                                 @PathVariable String id) {
+        return Result.OK(blogAppService.mineDetail(authorization, id));
+    }
+
+    @AutoLog(value = "App专栏-删除投稿")
+    @Operation(summary = "删除自己的待审核/驳回专栏")
+    @PostMapping("/articles/{id}/delete")
+    public Result<String> deleteOwn(@RequestHeader("Authorization") String authorization, @PathVariable String id) {
+        blogAppService.deleteOwn(authorization, id);
+        return Result.OK("ok");
     }
 
     @AutoLog(value = "App专栏-评论列表")

@@ -51,6 +51,10 @@ public class CoContentSchemaInitializer implements ApplicationRunner {
                     "varchar(64) DEFAULT NULL COMMENT '评论IP'");
             ensureColumn(conn, stmt, "co_blog_article", "ip_address",
                     "varchar(64) DEFAULT NULL COMMENT '作者IP'");
+            ensureColumn(conn, stmt, "co_blog_article", "author_user_id",
+                    "bigint DEFAULT NULL COMMENT '投稿用户ID'");
+            ensureColumn(conn, stmt, "co_blog_article", "reject_reason",
+                    "varchar(500) DEFAULT NULL COMMENT '驳回原因'");
             ensureColumn(conn, stmt, "co_blog_comment", "ip_address",
                     "varchar(64) DEFAULT NULL COMMENT '评论IP'");
             ensureColumn(conn, stmt, "co_question_comment", "ip_address",

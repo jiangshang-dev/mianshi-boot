@@ -87,6 +87,12 @@
             <artifactId>jeecg-module-forum-biz</artifactId>
             <version>3.9.2</version>
         </dependency>
+        <!-- 技术图书 -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-book-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
 
     </dependencies>
 

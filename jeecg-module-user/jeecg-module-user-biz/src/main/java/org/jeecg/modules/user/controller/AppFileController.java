@@ -32,7 +32,7 @@ import java.util.Set;
 @RestController
 public class AppFileController {
 
-    private static final Set<String> ALLOWED_BIZ = Set.of("avatar", "feedback", "forum");
+    private static final Set<String> ALLOWED_BIZ = Set.of("avatar", "feedback", "forum", "blog");
 
     @Resource
     private IFdUserService userService;

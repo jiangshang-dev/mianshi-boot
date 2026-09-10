@@ -115,6 +115,39 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
         return Result.OK(rec == 1 ? "已设为推荐" : "已取消推荐");
     }
 
+    @AutoLog(value = "专栏文章-审核")
+    @Operation(summary = "专栏文章-审核")
+    @PostMapping("/audit")
+    public Result<String> audit(@RequestParam String id,
+                                @RequestParam Integer status,
+                                @RequestParam(required = false) String reason) {
+        CoBlogArticle db = service.getById(id);
+        if (db == null) {
+            throw new JeecgBootException("文章不存在");
+        }
+        int st = status == null ? 0 : status;
+        if (st != 0 && st != 1 && st != 2) {
+            throw new JeecgBootException("状态无效");
+        }
+        Date now = new Date();
+        db.setStatus(st);
+        db.setUpdateTime(now);
+        if (st == 1) {
+            db.setRejectReason(null);
+            if (db.getPublishTime() == null) {
+                db.setPublishTime(now);
+            }
+        } else if (st == 2) {
+            db.setRejectReason(StringUtils.defaultIfBlank(reason, "未通过审核"));
+            db.setPublishTime(null);
+        } else {
+            db.setPublishTime(null);
+        }
+        service.updateById(db);
+        log.info("专栏文章审核 id={} status={}", id, st);
+        return Result.OK(st == 1 ? "已通过并上架" : (st == 2 ? "已驳回" : "已下架"));
+    }
+
     @AutoLog(value = "专栏文章-删除")
     @Operation(summary = "专栏文章-删除")
     @DeleteMapping("/delete")

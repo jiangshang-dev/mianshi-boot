@@ -88,6 +88,7 @@
     <module>jeecg-module-member</module>
     <module>jeecg-module-blog</module>
     <module>jeecg-module-forum</module>
+      <module>jeecg-module-book</module>
   </modules>
   <repositories>
     <repository>

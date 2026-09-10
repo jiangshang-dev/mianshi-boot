@@ -70,6 +70,7 @@ public class VerificationCodeServiceImpl implements IVerificationCodeService {
             }
             String title = "码上 Offer 验证码";
             String content = String.format("您的验证码是：%s，%s分钟内有效。请勿泄露给他人。", code, CODE_EXPIRE_MINUTES);
+            log.info("发送邮箱验证码, email: {}, code: {}", email, code);
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
             helper.setFrom(mailFrom);

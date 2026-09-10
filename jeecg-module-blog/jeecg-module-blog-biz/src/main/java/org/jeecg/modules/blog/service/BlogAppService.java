@@ -12,6 +12,7 @@ import org.jeecg.modules.blog.entity.CoBlogCategory;
 import org.jeecg.modules.blog.entity.CoBlogFavorite;
 import org.jeecg.modules.blog.entity.CoBlogLike;
 import org.jeecg.modules.blog.entity.CoBlogRead;
+import org.jeecg.modules.blog.dto.BlogSubmitDTO;
 import org.jeecg.modules.blog.mapper.CoBlogArticleMapper;
 import org.jeecg.modules.blog.mapper.CoBlogReadMapper;
 import org.jeecg.modules.blog.util.BlogIds;
@@ -49,7 +50,7 @@ public class BlogAppService {
     private final CoBlogReadService readService;
     private final CoBlogReadMapper readMapper;
     private final IFdUserService userService;
-    private final ObjectProvider<PointsFacade> pointsFacade;
+    private final PointsFacade pointsFacade;
     private final ObjectProvider<AiQuotaFacade> quotaFacade;
 
     public List<BlogCategoryVo> categories() {
@@ -125,6 +126,9 @@ public class BlogAppService {
         vo.setSummary(article.getSummary());
         vo.setCoverUrl(article.getCoverUrl());
         vo.setAuthorName(article.getAuthorName());
+        vo.setAuthorUserId(article.getAuthorUserId() == null ? null : String.valueOf(article.getAuthorUserId()));
+        vo.setStatus(article.getStatus());
+        vo.setRejectReason(article.getRejectReason());
         vo.setVipOnly(vipOnly);
         vo.setVipLocked(locked);
         vo.setContent(locked ? preview(article) : StringUtils.defaultString(article.getContent()));
@@ -214,6 +218,120 @@ public class BlogAppService {
         return vo;
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    public BlogArticleDetailVo submit(String authorization, BlogSubmitDTO dto, String ip) {
+        settingService.assertEnabled();
+        FdUser user = userService.requireActiveUser(authorization);
+        if (dto == null) {
+            throw new JeecgBootException("请填写专栏内容");
+        }
+        String title = StringUtils.trimToEmpty(dto.getTitle());
+        String content = StringUtils.defaultString(dto.getContent());
+        if (title.isEmpty()) {
+            throw new JeecgBootException("请填写标题");
+        }
+        if (title.length() > 80) {
+            throw new JeecgBootException("标题请控制在 80 字以内");
+        }
+        if (StringUtils.isBlank(dto.getCategoryId())) {
+            throw new JeecgBootException("请选择分类");
+        }
+        if (categoryService.getById(dto.getCategoryId()) == null) {
+            throw new JeecgBootException("分类不存在");
+        }
+        if (content.trim().length() < 20) {
+            throw new JeecgBootException("正文太短，请至少写 20 字");
+        }
+        Date now = new Date();
+        CoBlogArticle article;
+        boolean isAdd = StringUtils.isBlank(dto.getId());
+        if (isAdd) {
+            article = new CoBlogArticle();
+            article.setId(BlogIds.snowflake());
+            article.setCreateTime(now);
+            article.setViewCount(0);
+            article.setLikeCount(0);
+            article.setCommentCount(0);
+            article.setFavoriteCount(0);
+            article.setRecommend(0);
+            article.setVipOnly(0);
+            article.setSortNo(0);
+            article.setAuthorUserId(user.getId());
+        } else {
+            article = articleService.getById(dto.getId());
+            if (article == null || article.getAuthorUserId() == null || !user.getId().equals(article.getAuthorUserId())) {
+                throw new JeecgBootException("只能编辑自己的专栏");
+            }
+            if (article.getStatus() != null && article.getStatus() == 1) {
+                throw new JeecgBootException("已上架专栏请联系管理员修改");
+            }
+        }
+        article.setCategoryId(dto.getCategoryId());
+        article.setTitle(title);
+        article.setSummary(StringUtils.abbreviate(StringUtils.defaultIfBlank(dto.getSummary(), title), 200));
+        article.setCoverUrl(StringUtils.trimToEmpty(dto.getCoverUrl()));
+        article.setContent(content);
+        article.setAuthorName(resolveAuthorName(user));
+        article.setStatus(0);
+        article.setRejectReason(null);
+        article.setPublishTime(null);
+        article.setIpAddress(ip);
+        article.setUpdateTime(now);
+        article.setUpdateBy(String.valueOf(user.getId()));
+        if (isAdd) {
+            article.setCreateBy(String.valueOf(user.getId()));
+            articleService.save(article);
+        } else {
+            articleService.updateById(article);
+        }
+        log.info("用户投稿专栏 id={} user={} status=pending", article.getId(), user.getId());
+        return toOwnerDetail(article);
+    }
+
+    public IPage<BlogArticleListVo> mine(String authorization, Integer pageNo, Integer pageSize) {
+        settingService.assertEnabled();
+        FdUser user = userService.requireActiveUser(authorization);
+        int no = pageNo == null || pageNo < 1 ? 1 : pageNo;
+        int size = pageSize == null || pageSize < 1 ? 10 : Math.min(pageSize, 50);
+        IPage<CoBlogArticle> page = articleService.lambdaQuery()
+                .eq(CoBlogArticle::getAuthorUserId, user.getId())
+                .orderByDesc(CoBlogArticle::getCreateTime)
+                .page(new Page<>(no, size));
+        Map<String, String> names = categoryNames();
+        Page<BlogArticleListVo> out = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+        List<BlogArticleListVo> records = new ArrayList<>();
+        for (CoBlogArticle row : page.getRecords()) {
+            records.add(toListVo(row, names));
+        }
+        out.setRecords(records);
+        return out;
+    }
+
+    public BlogArticleDetailVo mineDetail(String authorization, String id) {
+        settingService.assertEnabled();
+        FdUser user = userService.requireActiveUser(authorization);
+        CoBlogArticle article = articleService.getById(id);
+        if (article == null || article.getAuthorUserId() == null || !user.getId().equals(article.getAuthorUserId())) {
+            throw new JeecgBootException("文章不存在");
+        }
+        return toOwnerDetail(article);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteOwn(String authorization, String id) {
+        settingService.assertEnabled();
+        FdUser user = userService.requireActiveUser(authorization);
+        CoBlogArticle article = articleService.getById(id);
+        if (article == null || article.getAuthorUserId() == null || !user.getId().equals(article.getAuthorUserId())) {
+            throw new JeecgBootException("只能删除自己的专栏");
+        }
+        if (article.getStatus() != null && article.getStatus() == 1) {
+            throw new JeecgBootException("已上架专栏请联系管理员删除");
+        }
+        articleService.removeById(id);
+        log.info("用户删除专栏草稿 id={} user={}", id, user.getId());
+    }
+
     public List<BlogArticleListVo> listFavorites(String authorization) {
         settingService.assertEnabled();
         FdUser user = userService.requireActiveUser(authorization);
@@ -279,12 +397,14 @@ public class BlogAppService {
         if (today >= rules.getReadDailyCap()) {
             return 0;
         }
-        PointsFacade facade = pointsFacade.getIfAvailable();
-        if (facade == null) {
-            return 0;
-        }
-        boolean ok = facade.addOnce(user.getId(), rules.getReadPoints(), "blog_read", article.getId(), "阅读专栏");
-        if (!ok) {
+        try {
+            boolean ok = pointsFacade.addOnce(user.getId(), rules.getReadPoints(), "blog_read", article.getId(), "阅读专栏");
+            if (!ok) {
+                log.info("专栏阅读积分已发过或未入账 user={} article={}", user.getId(), article.getId());
+                return 0;
+            }
+        } catch (Exception e) {
+            log.warn("专栏阅读积分失败 user={} article={}: {}", user.getId(), article.getId(), e.getMessage());
             return 0;
         }
         existing.setRewarded(1);
@@ -404,6 +524,9 @@ public class BlogAppService {
         vo.setSummary(row.getSummary());
         vo.setCoverUrl(row.getCoverUrl());
         vo.setAuthorName(row.getAuthorName());
+        vo.setAuthorUserId(row.getAuthorUserId() == null ? null : String.valueOf(row.getAuthorUserId()));
+        vo.setStatus(row.getStatus());
+        vo.setRejectReason(row.getRejectReason());
         vo.setVipOnly(row.getVipOnly() != null && row.getVipOnly() == 1);
         vo.setRecommend(row.getRecommend() != null && row.getRecommend() == 1);
         vo.setViewCount(nvl(row.getViewCount()));
@@ -425,5 +548,43 @@ public class BlogAppService {
 
     private static int nvl(Integer value) {
         return value == null ? 0 : value;
+    }
+
+    private String resolveAuthorName(FdUser user) {
+        if (user == null) {
+            return "码上 Offer";
+        }
+        if (StringUtils.isNotBlank(user.getNickname())) {
+            return user.getNickname();
+        }
+        if (StringUtils.isNotBlank(user.getUsername())) {
+            return user.getUsername();
+        }
+        return "用户" + user.getId();
+    }
+
+    private BlogArticleDetailVo toOwnerDetail(CoBlogArticle article) {
+        Map<String, String> names = categoryNames();
+        BlogArticleDetailVo vo = new BlogArticleDetailVo();
+        vo.setId(article.getId());
+        vo.setCategoryId(article.getCategoryId());
+        vo.setCategoryName(names.getOrDefault(article.getCategoryId(), ""));
+        vo.setTitle(article.getTitle());
+        vo.setSummary(article.getSummary());
+        vo.setCoverUrl(article.getCoverUrl());
+        vo.setContent(StringUtils.defaultString(article.getContent()));
+        vo.setAuthorName(article.getAuthorName());
+        vo.setAuthorUserId(article.getAuthorUserId() == null ? null : String.valueOf(article.getAuthorUserId()));
+        vo.setStatus(article.getStatus());
+        vo.setRejectReason(article.getRejectReason());
+        vo.setVipOnly(article.getVipOnly() != null && article.getVipOnly() == 1);
+        vo.setVipLocked(false);
+        vo.setViewCount(nvl(article.getViewCount()));
+        vo.setLikeCount(nvl(article.getLikeCount()));
+        vo.setCommentCount(nvl(article.getCommentCount()));
+        vo.setFavoriteCount(nvl(article.getFavoriteCount()));
+        vo.setPublishTime(article.getPublishTime() != null ? article.getPublishTime() : article.getCreateTime());
+        vo.setIpAddress(StringUtils.defaultString(article.getIpAddress()));
+        return vo;
     }
 }

@@ -8,6 +8,7 @@ public final class ClientSource {
     public static final String HARMONY = "harmony";
     public static final String IOS = "ios";
     public static final String ANDROID = "android";
+    public static final String PC = "pc";
 
     private ClientSource() {
     }
@@ -29,6 +30,9 @@ public final class ClientSource {
         }
         if ("android".equals(v)) {
             return ANDROID;
+        }
+        if ("pc".equals(v) || "web".equals(v) || "website".equals(v)) {
+            return PC;
         }
         return "";
     }

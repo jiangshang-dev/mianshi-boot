@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.jeecgframework.poi.excel.annotation.Excel;
@@ -39,12 +41,18 @@ public class CoBlogArticle implements Serializable {
     private String content;
     @Excel(name = "作者", width = 12)
     private String authorName;
+    @Schema(description = "投稿用户ID，后台发布可为空")
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long authorUserId;
+    @Schema(description = "驳回原因")
+    private String rejectReason;
     @Excel(name = "会员全文", width = 10)
     private Integer vipOnly;
     private String vipPreview;
     @Excel(name = "推荐", width = 8)
     private Integer recommend;
     @Excel(name = "状态", width = 8)
+    @Schema(description = "0待审核/下架 1已上架 2已驳回")
     private Integer status;
     private Integer viewCount;
     private Integer likeCount;

@@ -52,10 +52,16 @@ public class MallTradeService {
     private final ObjectProvider<IapPayFacade> iapPay;
 
     public List<CoMallProduct> listOnSale() {
-        return productService.lambdaQuery()
-                .eq(CoMallProduct::getStatus, 1)
-                .orderByAsc(CoMallProduct::getSortNo)
-                .list();
+        return listOnSale(null);
+    }
+
+    public List<CoMallProduct> listOnSale(String categoryId) {
+        var query = productService.lambdaQuery()
+                .eq(CoMallProduct::getStatus, 1);
+        if (StringUtils.isNotBlank(categoryId)) {
+            query.eq(CoMallProduct::getCategoryId, categoryId);
+        }
+        return query.orderByAsc(CoMallProduct::getSortNo).list();
     }
 
     public List<CoMallAddress> listAddress(Long userId) {

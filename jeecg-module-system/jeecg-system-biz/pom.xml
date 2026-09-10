@@ -98,6 +98,11 @@
 			<artifactId>jeecg-module-forum-biz</artifactId>
 			<version>${jeecgboot.version}</version>
 		</dependency>
+		<dependency>
+			<groupId>org.jeecg</groupId>
+			<artifactId>jeecg-module-book-biz</artifactId>
+			<version>${jeecgboot.version}</version>
+		</dependency>
 	</dependencies>
 	
 </project>

@@ -13,7 +13,9 @@ import org.jeecg.modules.mall.dto.MallMeVO;
 import org.jeecg.modules.mall.dto.MallOrderCreateDTO;
 import org.jeecg.modules.mall.entity.CoMallAddress;
 import org.jeecg.modules.mall.entity.CoMallOrder;
+import org.jeecg.modules.mall.entity.CoMallCategory;
 import org.jeecg.modules.mall.entity.CoMallProduct;
+import org.jeecg.modules.mall.service.CoMallCategoryService;
 import org.jeecg.modules.mall.service.CoMallOrderService;
 import org.jeecg.modules.mall.service.CoMallProductService;
 import org.jeecg.modules.mall.service.MallTradeService;
@@ -41,16 +43,26 @@ public class MallAppController {
 
     private final MallTradeService tradeService;
     private final CoMallProductService productService;
+    private final CoMallCategoryService categoryService;
     private final CoMallOrderService orderService;
     private final IFdUserService userService;
+
+    @AutoLog(value = "App商品分类")
+    @Operation(summary = "上架商品分类")
+    @GetMapping("/categories")
+    public Result<List<CoMallCategory>> categories() {
+        return Result.OK(categoryService.listOnSale());
+    }
 
     @AutoLog(value = "App上架商品")
 
     @Operation(summary = "上架商品")
     @GetMapping("/products")
-    public Result<List<CoMallProduct>> products(@RequestHeader(value = "Authorization", required = false) String authorization) {
+    public Result<List<CoMallProduct>> products(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                                @RequestParam(required = false) String categoryId) {
         FdUser user = optionalUser(authorization);
-        List<CoMallProduct> list = tradeService.listOnSale();
+        List<CoMallProduct> list = tradeService.listOnSale(categoryId);
+        categoryService.fillNames(list);
         for (CoMallProduct item : list) {
             hidePanSecret(item);
             MallVipPrice.fillDisplay(item, user);
@@ -70,6 +82,7 @@ public class MallAppController {
             return Result.error("商品不存在");
         }
         hidePanSecret(product);
+        categoryService.fillNames(java.util.Collections.singletonList(product));
         MallVipPrice.fillDisplay(product, optionalUser(authorization));
         product.setIapType(MallTradeService.iapTypeOf(product));
         return Result.OK(product);
@@ -83,7 +96,7 @@ public class MallAppController {
         FdUser user = userService.requireActiveUser(authorization);
         MallMeVO vo = new MallMeVO();
         vo.setUserId(user.getId() == null ? 0L : user.getId());
-        vo.setPoints(user.getPoints() == null ? 0L : user.getPoints());
+        vo.setPoints(user.getPoints() == null ? 0 : user.getPoints());
         vo.setMember(MallVipPrice.isVip(user));
         return Result.OK(vo);
     }

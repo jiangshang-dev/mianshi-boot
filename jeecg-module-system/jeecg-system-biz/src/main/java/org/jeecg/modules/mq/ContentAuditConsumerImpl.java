@@ -16,6 +16,7 @@ import org.jeecg.modules.forum.entity.CoForumReply;
 import org.jeecg.modules.forum.mapper.CoForumPostMapper;
 import org.jeecg.modules.forum.service.CoForumPostService;
 import org.jeecg.modules.forum.service.CoForumReplyService;
+import org.jeecg.modules.forum.service.ForumPostRewardService;
 import org.jeecg.modules.forum.service.ForumUserGuardService;
 import org.jeecg.modules.mianshi.entity.CoQuestionComment;
 import org.jeecg.modules.mianshi.mapper.CoQuestionCommentMapper;
@@ -34,6 +35,7 @@ public class ContentAuditConsumerImpl implements ContentAuditConsumer {
     private final CoForumReplyService forumReplyService;
     private final CoForumPostMapper forumPostMapper;
     private final ForumUserGuardService forumGuardService;
+    private final ForumPostRewardService forumPostRewardService;
     private final CoBlogCommentService blogCommentService;
     private final CoBlogArticleMapper blogArticleMapper;
     private final BlogCommentUserGuardService blogGuardService;
@@ -100,7 +102,9 @@ public class ContentAuditConsumerImpl implements ContentAuditConsumer {
                 post.setRejectReason(reason);
                 post.setUpdateTime(now);
                 forumPostService.updateById(post);
-                if (!pass && post.getUserId() != null) {
+                if (pass) {
+                    forumPostRewardService.onApproved(post);
+                } else if (post.getUserId() != null) {
                     forumGuardService.onRejected(post.getUserId(), reason);
                 }
                 break;

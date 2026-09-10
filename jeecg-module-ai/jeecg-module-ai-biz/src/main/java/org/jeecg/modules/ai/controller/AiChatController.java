@@ -48,7 +48,6 @@ public class AiChatController {
     }
 
     @AutoLog(value = "App模拟面试-流式对话")
-
     @Operation(summary = "模拟面试-流式对话")
     @PostMapping(value = "/interview", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<AiChatChunk> interview(@RequestBody AiInterviewRequest request, HttpServletRequest httpRequest,

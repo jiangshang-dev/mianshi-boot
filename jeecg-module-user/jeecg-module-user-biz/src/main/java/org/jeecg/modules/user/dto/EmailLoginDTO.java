@@ -22,6 +22,6 @@ public class EmailLoginDTO {
     @Schema(description = "验证码", required = true)
     private String code;
 
-    @Schema(description = "登录端：harmony / ios / android")
+    @Schema(description = "登录端：harmony / ios / android / pc")
     private String clientSource;
 }

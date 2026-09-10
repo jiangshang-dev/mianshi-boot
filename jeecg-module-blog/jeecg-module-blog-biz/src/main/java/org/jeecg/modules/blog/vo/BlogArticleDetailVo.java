@@ -16,6 +16,9 @@ public class BlogArticleDetailVo {
     private String coverUrl;
     private String content;
     private String authorName;
+    private String authorUserId;
+    private Integer status;
+    private String rejectReason;
     private boolean vipOnly;
     private boolean vipLocked;
     private boolean liked;
