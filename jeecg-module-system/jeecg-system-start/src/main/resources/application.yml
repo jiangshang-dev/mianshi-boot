@@ -7,5 +7,5 @@ spring:
       - optional:classpath:application-agentscope.yml
       - optional:classpath:application-huawei.yml
   profiles:
-#    active: prod
-    active: '@profile.name@'
+    active: prod
+#    active: '@profile.name@'

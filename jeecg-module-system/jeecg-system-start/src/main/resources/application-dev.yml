@@ -63,6 +63,11 @@ jeecg:
     password: ${REDIS_PASSWORD:}
     type: STANDALONE
     enabled: true
+  elasticsearch:
+    cluster-nodes: localhost:9200
+    check-enabled: true
+    # 兼容旧配置项，便于人工查阅
+    baseUrl: http://localhost:9200
 
 
 mianshi:

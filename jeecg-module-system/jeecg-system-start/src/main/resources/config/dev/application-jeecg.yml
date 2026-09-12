@@ -63,10 +63,10 @@ jeecg:
     app-id: ??
     api-key: ??
     secret-key: ??
-  elasticsearch:
-    # JeecgElasticsearchTemplate 读取 cluster-nodes（会自动拼 http://），对应本机 ES
-    cluster-nodes: localhost:9200
-    check-enabled: true
-    # 兼容旧配置项，便于人工查阅
-    baseUrl: http://localhost:9200
+#  elasticsearch:
+#    # JeecgElasticsearchTemplate 读取 cluster-nodes（会自动拼 http://），对应本机 ES
+#    cluster-nodes: localhost:9200
+#    check-enabled: true
+#    # 兼容旧配置项，便于人工查阅
+#    baseUrl: http://localhost:9200
 
