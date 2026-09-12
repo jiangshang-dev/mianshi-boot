@@ -21,7 +21,6 @@ public class AccountController {
     private IFdUserService userService;
 
     @AutoLog(value = "App注销前验证信息预览")
-
     @Operation(summary = "注销前验证信息预览")
     @GetMapping("/deletePreview")
     public Result<AccountDeletePreviewVO> deletePreview(@RequestHeader("Authorization") String authorization) {
@@ -29,7 +28,6 @@ public class AccountController {
     }
 
     @AutoLog(value = "App发送注销验证码")
-
     @Operation(summary = "发送注销验证码")
     @PostMapping("/sendDeleteCode")
     public Result<String> sendDeleteCode(@RequestHeader("Authorization") String authorization) {
@@ -38,7 +36,6 @@ public class AccountController {
     }
 
     @AutoLog(value = "App申请注销账号")
-
     @Operation(summary = "申请注销账号")
     @PostMapping("/delete")
     public Result<String> deleteAccount(@RequestHeader("Authorization") String authorization,
@@ -48,7 +45,6 @@ public class AccountController {
     }
 
     @AutoLog(value = "App修改密码")
-
     @Operation(summary = "修改密码")
     @PostMapping("/changePassword")
     public Result<String> changePassword(@RequestHeader("Authorization") String authorization,
