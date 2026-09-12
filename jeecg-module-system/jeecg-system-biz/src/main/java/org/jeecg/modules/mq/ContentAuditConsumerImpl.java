@@ -103,6 +103,7 @@ public class ContentAuditConsumerImpl implements ContentAuditConsumer {
                 post.setUpdateTime(now);
                 forumPostService.updateById(post);
                 if (pass) {
+                    // onApproved 内会同步 ES，避免审核消费者直接依赖 SearchSyncProducer 形成循环依赖
                     forumPostRewardService.onApproved(post);
                 } else if (post.getUserId() != null) {
                     forumGuardService.onRejected(post.getUserId(), reason);
