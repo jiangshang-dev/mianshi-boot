@@ -204,6 +204,35 @@ public class FdUserServiceImpl extends ServiceImpl<FdUserMapper, FdUser> impleme
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void register(org.jeecg.modules.user.dto.RegisterDTO registerDTO) {
+        String username = registerDTO.getUsername() == null ? "" : registerDTO.getUsername().trim();
+        String password = registerDTO.getPassword();
+        String confirm = registerDTO.getConfirmPassword();
+        if (oConvertUtils.isEmpty(username) || oConvertUtils.isEmpty(password)) {
+            throw new JeecgBootException("用户名和密码不能为空");
+        }
+        if (!username.matches("^[a-zA-Z0-9_\\u4e00-\\u9fa5]{3,20}$")) {
+            throw new JeecgBootException("用户名需为3-20位，支持字母、数字、下划线或中文");
+        }
+        if (password.length() < 6 || password.length() > 20) {
+            throw new JeecgBootException("密码长度需为6-20位");
+        }
+        if (!password.matches(".*[A-Za-z].*") || !password.matches(".*\\d.*")) {
+            throw new JeecgBootException("密码需同时包含字母和数字");
+        }
+        if (!password.equals(confirm)) {
+            throw new JeecgBootException("两次输入的密码不一致");
+        }
+        if (getUserByAccount(username) != null) {
+            throw new JeecgBootException("用户名已存在");
+        }
+        FdUser user = createPasswordUser(username, password, username);
+        applyClientSource(user, registerDTO.getClientSource(), true);
+        this.updateById(user);
+    }
+
+    @Override
     public LoginResultVO passwordLogin(PasswordLoginDTO loginDTO) {
         String account = loginDTO.getAccount();
         String password = loginDTO.getPassword();

@@ -100,8 +100,24 @@ public class UserLoginController {
         }
     }
 
-    @AutoLog(value = "App发送重置密码验证码")
+    /**
+     * 用户名密码注册（PC / App 共用）
+     */
+    @AutoLog(value = "App用户名密码注册", logType = CommonConstant.LOG_TYPE_1)
+    @Operation(summary = "用户名密码注册")
+    @PostMapping("/register")
+    public Result<String> register(@Validated @RequestBody org.jeecg.modules.user.dto.RegisterDTO registerDTO) {
+        log.info("用户名密码注册请求, username: {}", registerDTO.getUsername());
+        try {
+            userService.register(registerDTO);
+            return Result.ok("注册成功");
+        } catch (Exception e) {
+            log.error("用户名密码注册失败", e);
+            return Result.error(e.getMessage());
+        }
+    }
 
+    @AutoLog(value = "App发送重置密码验证码")
     @Operation(summary = "发送重置密码验证码")
     @PostMapping("/sendResetPasswordCode")
     public Result<String> sendResetPasswordCode(@Validated @RequestBody SendResetPasswordCodeDTO dto) {
@@ -115,7 +131,6 @@ public class UserLoginController {
     }
 
     @AutoLog(value = "App重置密码")
-
     @Operation(summary = "重置密码")
     @PostMapping("/resetPassword")
     public Result<String> resetPassword(@Validated @RequestBody ResetPasswordDTO dto) {
