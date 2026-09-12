@@ -191,6 +191,22 @@ public class CoQuestionCommentService extends ServiceImpl<CoQuestionCommentMappe
         return result;
     }
 
+    /** App 侧仅允许删除自己的评论。 */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteByUser(String id, String userId) {
+        if (StringUtils.isBlank(id) || StringUtils.isBlank(userId)) {
+            throw new IllegalArgumentException("参数不能为空");
+        }
+        CoQuestionComment row = getById(id);
+        if (row == null) {
+            throw new IllegalArgumentException("评论不存在");
+        }
+        if (!userId.equals(row.getUserId())) {
+            throw new IllegalStateException("只能删除自己的评论");
+        }
+        deleteWithReplies(id);
+    }
+
     /** 删本条及子孙评论。 */
     @Transactional(rollbackFor = Exception.class)
     public void deleteWithReplies(String id) {

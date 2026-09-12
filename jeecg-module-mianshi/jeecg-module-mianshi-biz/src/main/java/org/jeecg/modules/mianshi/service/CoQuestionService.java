@@ -1,6 +1,8 @@
 package org.jeecg.modules.mianshi.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.modules.mianshi.entity.CoCategory;
@@ -53,6 +55,31 @@ public class CoQuestionService extends ServiceImpl<CoQuestionMapper, CoQuestion>
                 .orderByDesc(CoQuestion::getHot)
                 .orderByDesc(CoQuestion::getViewCount);
         return list(qw).stream().map(this::toVo).collect(Collectors.toList());
+    }
+
+    /**
+     * App 题库分页：categoryId 为空或 recommend 时按热度浏览量排序；支持难度筛选
+     */
+    public IPage<QuestionAppVo> pageForApp(String categoryId, String difficulty, Integer pageNo, Integer pageSize) {
+        int no = pageNo == null || pageNo < 1 ? 1 : pageNo;
+        int size = pageSize == null || pageSize < 1 ? 30 : Math.min(pageSize, 50);
+        LambdaQueryWrapper<CoQuestion> qw = new LambdaQueryWrapper<CoQuestion>()
+                .eq(CoQuestion::getStatus, 1);
+        if (StringUtils.isNotBlank(categoryId) && !"recommend".equalsIgnoreCase(categoryId)) {
+            List<String> ids = categoryService.listSelfAndChildIds(categoryId);
+            if (ids.isEmpty()) {
+                return new Page<>(no, size);
+            }
+            qw.in(CoQuestion::getCategoryId, ids);
+        }
+        if (StringUtils.isNotBlank(difficulty) && !"all".equalsIgnoreCase(difficulty)) {
+            qw.eq(CoQuestion::getDifficulty, difficulty.trim());
+        }
+        qw.orderByDesc(CoQuestion::getHot).orderByDesc(CoQuestion::getViewCount).orderByDesc(CoQuestion::getCreateTime);
+        IPage<CoQuestion> page = page(new Page<>(no, size), qw);
+        Page<QuestionAppVo> out = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+        out.setRecords(page.getRecords().stream().map(this::toVo).collect(Collectors.toList()));
+        return out;
     }
 
     public QuestionAppVo getDetail(String id) {
@@ -135,6 +162,7 @@ public class CoQuestionService extends ServiceImpl<CoQuestionMapper, CoQuestion>
         vo.setInterviewAnswer(q.getInterviewAnswer());
         vo.setKnowledgePoints(MianshiJsonUtil.parseStringList(q.getKnowledgePoints()));
         vo.setBilibiliUrls(MianshiJsonUtil.parseStringList(q.getBilibiliUrls()));
+        vo.setViewCount(q.getViewCount() == null ? 0 : q.getViewCount());
         return vo;
     }
 }

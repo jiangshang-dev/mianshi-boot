@@ -11,6 +11,7 @@ import org.jeecg.modules.mianshi.vo.CommentPostRequest;
 import org.jeecg.modules.mianshi.vo.CommentVoteRequest;
 import org.jeecg.modules.mianshi.vo.CommentVoteResult;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -41,7 +42,6 @@ public class CoQuestionCommentAppController {
     }
 
     @AutoLog(value = "App发表题目评论")
-
     @Operation(summary = "发表题目评论")
     @PostMapping
     public Result<CommentAppVo> post(@RequestBody CommentPostRequest req, HttpServletRequest request) {
@@ -53,12 +53,23 @@ public class CoQuestionCommentAppController {
     }
 
     @AutoLog(value = "App题目评论点赞/踩")
-
     @Operation(summary = "题目评论点赞/踩")
     @PostMapping("/vote")
     public Result<CommentVoteResult> vote(@RequestBody CommentVoteRequest req) {
         try {
             return Result.OK(commentService.vote(req));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return Result.error(e.getMessage());
+        }
+    }
+
+    @AutoLog(value = "App删除题目评论")
+    @Operation(summary = "删除自己的题目评论")
+    @PostMapping("/{id}/delete")
+    public Result<String> delete(@PathVariable String id, @RequestParam String userId) {
+        try {
+            commentService.deleteByUser(id, userId);
+            return Result.OK("ok");
         } catch (IllegalArgumentException | IllegalStateException e) {
             return Result.error(e.getMessage());
         }

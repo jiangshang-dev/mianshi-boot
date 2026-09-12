@@ -1,8 +1,8 @@
 package org.jeecg.modules.mianshi.controller.app;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
-import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.common.aspect.annotation.AutoLog;
 import org.jeecg.modules.mianshi.service.CoQuestionService;
@@ -29,6 +29,15 @@ public class CoQuestionAppController {
         return Result.OK(questionService.listHot(limit));
     }
 
+    @AutoLog(value = "App题目-搜索")
+    @Operation(summary = "题目关键词搜索")
+    @GetMapping("/search")
+    public Result<List<QuestionAppVo>> search(@RequestParam(value = "q", required = false) String q,
+                                              @RequestParam(value = "keyword", required = false) String keyword) {
+        String key = q != null && !q.isBlank() ? q : keyword;
+        return Result.OK(questionService.search(key));
+    }
+
     @AutoLog(value = "App题目-详情")
     @Operation(summary = "题目详情")
     @GetMapping("/{id}")
@@ -40,13 +49,13 @@ public class CoQuestionAppController {
         return Result.OK(vo);
     }
 
-    @AutoLog(value = "App题目-分类列表")
-    @Operation(summary = "分类下题目列表")
+    @AutoLog(value = "App题目-分页列表")
+    @Operation(summary = "题库分页列表（分类直出，每页默认30）")
     @GetMapping
-    public Result<List<QuestionAppVo>> list(@RequestParam String categoryId) {
-        if (StringUtils.isBlank(categoryId)) {
-            return Result.error("categoryId 不能为空");
-        }
-        return Result.OK(questionService.listByCategory(categoryId));
+    public Result<IPage<QuestionAppVo>> list(@RequestParam(required = false) String categoryId,
+                                             @RequestParam(required = false) String difficulty,
+                                             @RequestParam(defaultValue = "1") Integer pageNo,
+                                             @RequestParam(defaultValue = "30") Integer pageSize) {
+        return Result.OK(questionService.pageForApp(categoryId, difficulty, pageNo, pageSize));
     }
 }
