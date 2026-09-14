@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 
 @Tag(name = "码上Offer-技术图书")
@@ -63,6 +64,13 @@ public class BookAppController {
     public Result<BookItemVo> detail(@PathVariable String id,
                                      @RequestHeader(value = "Authorization", required = false) String authorization) {
         return Result.OK(bookAppService.detail(id, authorization));
+    }
+
+    @AutoLog(value = "App图书-PDF文件")
+    @Operation(summary = "图书 PDF 流（服务端转发，供 PC 阅读）")
+    @GetMapping("/{id}/file")
+    public void file(@PathVariable String id, HttpServletResponse response) {
+        bookAppService.streamPdf(id, response);
     }
 
     @AutoLog(value = "App图书-进度")

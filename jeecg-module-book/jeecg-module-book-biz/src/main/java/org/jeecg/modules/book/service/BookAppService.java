@@ -20,6 +20,12 @@ import org.jeecg.modules.user.service.IFdUserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -134,6 +140,79 @@ public class BookAppService {
                     .one();
         }
         return toVo(book, categoryNames(), progress, true);
+    }
+
+    /**
+     * 服务端拉取 OSS/静态 PDF 并原样写出，避免浏览器跨域与生产 /__pdf_proxy 缺失。
+     */
+    public void streamPdf(String id, HttpServletResponse response) {
+        CoBook book = mustOnSale(id);
+        String raw = StringUtils.trimToEmpty(book.getPdfUrl());
+        if (StringUtils.isBlank(raw)) {
+            throw new JeecgBootException("图书暂未上架内容");
+        }
+        try {
+            URL url = toFetchUrl(raw);
+            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(180000);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("User-Agent", "CodeOffer-BookProxy/1.0");
+            int code = conn.getResponseCode();
+            if (code >= 400) {
+                log.warn("图书 PDF 上游失败 bookId={} code={} url={}", id, code, url);
+                throw new JeecgBootException("图书文件不可用 (" + code + ")");
+            }
+            String ct = conn.getContentType();
+            if (StringUtils.isBlank(ct) || !ct.toLowerCase().contains("pdf")) {
+                ct = "application/pdf";
+            }
+            response.setStatus(200);
+            response.setContentType(ct);
+            response.setHeader("Cache-Control", "public, max-age=3600");
+            long len = conn.getContentLengthLong();
+            if (len > 0) {
+                response.setHeader("Content-Length", String.valueOf(len));
+            }
+            try (InputStream in = conn.getInputStream(); OutputStream out = response.getOutputStream()) {
+                byte[] buf = new byte[8192];
+                int n;
+                boolean checked = false;
+                while ((n = in.read(buf)) >= 0) {
+                    if (!checked) {
+                        checked = true;
+                        if (n < 4 || buf[0] != '%' || buf[1] != 'P' || buf[2] != 'D' || buf[3] != 'F') {
+                            throw new JeecgBootException("图书文件不是有效 PDF");
+                        }
+                    }
+                    out.write(buf, 0, n);
+                }
+                out.flush();
+            } finally {
+                conn.disconnect();
+            }
+        } catch (JeecgBootException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("图书 PDF 转发失败 bookId={} url={}", id, raw, e);
+            throw new JeecgBootException("图书文件下载失败");
+        }
+    }
+
+    /** 相对路径走本机静态；绝对 URL 对 path 做 ASCII 编码（中文文件名） */
+    private URL toFetchUrl(String raw) throws Exception {
+        String value = raw.trim();
+        if (value.startsWith("//")) {
+            value = "https:" + value;
+        }
+        if (value.startsWith("http://") || value.startsWith("https://")) {
+            URL u = new URL(value);
+            URI uri = new URI(u.getProtocol(), u.getUserInfo(), u.getHost(), u.getPort(), u.getPath(), u.getQuery(), u.getRef());
+            return URI.create(uri.toASCIIString()).toURL();
+        }
+        // 相对路径：交给前端同源静态或需配置域名；此处仅支持 http(s)
+        throw new JeecgBootException("图书文件地址无效");
     }
 
     @Transactional

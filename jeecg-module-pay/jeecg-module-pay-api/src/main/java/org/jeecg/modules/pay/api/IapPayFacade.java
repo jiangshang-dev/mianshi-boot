@@ -27,4 +27,35 @@ public interface IapPayFacade {
      * 按 purchaseToken 把支付单标为已退款。找不到则返回 null。
      */
     IapPaidOrder markRefunded(String purchaseToken);
+
+    /**
+     * PC 端创建待支付订单（支付宝 / Apple Pay）。
+     */
+    IapPaidOrder createPcPendingOrder(Long userId, String planId, String planCode, Integer amountFen, String channel);
+
+    /**
+     * 查询支付单。
+     */
+    IapPaidOrder findOrder(String orderId);
+
+    /**
+     * PC 端确认支付成功并发货前的状态更新。仅允许订单本人。
+     * 支付宝渠道请走异步通知 / 主动查单，勿用客户端伪造凭证。
+     */
+    IapPaidOrder confirmPcPaid(String orderId, Long userId, String paymentProof);
+
+    /**
+     * 对 pending 的支付宝订单调用 alipay.trade.precreate，返回扫码内容。
+     */
+    AlipayQrResult createAlipayQr(String orderId, String subject);
+
+    /**
+     * 处理支付宝异步通知：验签 → 标 paid。返回刚支付成功的订单；忽略/重复则返回 null 或已支付单。
+     */
+    IapPaidOrder handleAlipayNotify(java.util.Map<String, String> params);
+
+    /**
+     * 主动查询支付宝交易状态；若已支付则落库。用于本地无公网回调时的轮询兜底。
+     */
+    IapPaidOrder syncAlipayTrade(String orderId);
 }

@@ -1,11 +1,16 @@
 package org.jeecg.modules.pay.service;
 
+import com.alipay.api.response.AlipayTradeQueryResponse;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.util.IdGeneratorUtil;
+import org.jeecg.modules.pay.alipay.AlipayTradeClient;
+import org.jeecg.modules.pay.api.AlipayQrResult;
 import org.jeecg.modules.pay.api.IapNotifyEvent;
 import org.jeecg.modules.pay.api.IapPaidCommand;
 import org.jeecg.modules.pay.api.IapPaidOrder;
@@ -17,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -25,6 +31,8 @@ public class IapPayFacadeImpl implements IapPayFacade {
 
     private final HuaweiIapClient iapClient;
     private final CoPayOrderService orderService;
+    private final AlipayTradeClient alipayTradeClient;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
     public IapPurchaseSnapshot verifyPurchase(String jwsPurchaseOrder, String purchaseData, String productIdHint) {
@@ -153,14 +161,228 @@ public class IapPayFacadeImpl implements IapPayFacade {
         return toPaid(order);
     }
 
-    private static IapPaidOrder toPaid(CoPayOrder order) {
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public IapPaidOrder createPcPendingOrder(Long userId, String planId, String planCode, Integer amountFen, String channel) {
+        if (userId == null || StringUtils.isAnyBlank(planId, planCode, channel)) {
+            throw new JeecgBootException("PC 支付参数不完整");
+        }
+        String normalized = channel.trim().toLowerCase();
+        if (!"alipay".equals(normalized) && !"apple_pay".equals(normalized)) {
+            throw new JeecgBootException("不支持的支付渠道: " + channel);
+        }
+        Date now = new Date();
+        CoPayOrder order = new CoPayOrder();
+        order.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
+        order.setCreateTime(now);
+        order.setUpdateTime(now);
+        order.setOrderNo("PC" + IdGeneratorUtil.getSnowflakeNextIdStr());
+        order.setUserId(userId);
+        order.setPlanId(planId);
+        order.setPlanCode(planCode);
+        order.setAmountFen(amountFen == null ? 0 : amountFen);
+        order.setChannel(normalized);
+        order.setStatus("pending");
+        order.setPurchaseToken("pc_" + order.getId());
+        orderService.save(order);
+        log.info("PC 待支付单已创建 orderNo={} channel={} userId={}", order.getOrderNo(), normalized, userId);
+        return toPaid(order);
+    }
+
+    @Override
+    public IapPaidOrder findOrder(String orderId) {
+        if (StringUtils.isBlank(orderId)) {
+            return null;
+        }
+        CoPayOrder order = orderService.getById(orderId);
+        return order == null ? null : toPaid(order);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public IapPaidOrder confirmPcPaid(String orderId, Long userId, String paymentProof) {
+        CoPayOrder order = orderService.getById(orderId);
+        if (order == null) {
+            throw new JeecgBootException("支付订单不存在");
+        }
+        if (userId == null || !userId.equals(order.getUserId())) {
+            throw new JeecgBootException("无权操作该订单");
+        }
+        if ("paid".equals(order.getStatus())) {
+            return toPaid(order);
+        }
+        if (!"pending".equals(order.getStatus())) {
+            throw new JeecgBootException("订单状态不可支付: " + order.getStatus());
+        }
+        // 支付宝必须由异步通知 / 查单确认，禁止客户端伪造支付凭证
+        if ("alipay".equals(order.getChannel())) {
+            throw new JeecgBootException("请使用支付宝扫码支付，完成后自动开通");
+        }
+        Date now = new Date();
+        order.setStatus("paid");
+        order.setPaidTime(now);
+        order.setUpdateTime(now);
+        order.setRawPayload(StringUtils.abbreviate(StringUtils.defaultString(paymentProof), 4000));
+        order.setFailReason(null);
+        orderService.updateById(order);
+        log.info("PC 支付确认成功 orderNo={} channel={}", order.getOrderNo(), order.getChannel());
+        return toPaid(order);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AlipayQrResult createAlipayQr(String orderId, String subject) {
+        CoPayOrder order = orderService.getById(orderId);
+        if (order == null) {
+            throw new JeecgBootException("支付订单不存在");
+        }
+        if (!"alipay".equals(order.getChannel())) {
+            throw new JeecgBootException("非支付宝订单");
+        }
+        if ("paid".equals(order.getStatus())) {
+            AlipayQrResult done = new AlipayQrResult();
+            done.setOrderId(order.getId());
+            done.setOrderNo(order.getOrderNo());
+            done.setStatus("paid");
+            done.setQrCode(readQrCode(order.getRawPayload()));
+            return done;
+        }
+        if (!"pending".equals(order.getStatus())) {
+            throw new JeecgBootException("订单状态不可支付: " + order.getStatus());
+        }
+        String existingQr = readQrCode(order.getRawPayload());
+        if (StringUtils.isNotBlank(existingQr)) {
+            AlipayQrResult cached = new AlipayQrResult();
+            cached.setOrderId(order.getId());
+            cached.setOrderNo(order.getOrderNo());
+            cached.setStatus(order.getStatus());
+            cached.setQrCode(existingQr);
+            return cached;
+        }
+        String qr = alipayTradeClient.precreate(
+                order.getOrderNo(),
+                subject,
+                order.getAmountFen() == null ? 0 : order.getAmountFen(),
+                order.getPlanCode());
+        order.setRawPayload(writeQrPayload(qr));
+        order.setUpdateTime(new Date());
+        orderService.updateById(order);
+        AlipayQrResult result = new AlipayQrResult();
+        result.setOrderId(order.getId());
+        result.setOrderNo(order.getOrderNo());
+        result.setStatus(order.getStatus());
+        result.setQrCode(qr);
+        return result;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public IapPaidOrder handleAlipayNotify(Map<String, String> params) {
+        if (params == null || params.isEmpty()) {
+            return null;
+        }
+        if (!alipayTradeClient.verifyNotify(params)) {
+            throw new JeecgBootException("支付宝通知验签失败");
+        }
+        String tradeStatus = params.get("trade_status");
+        String outTradeNo = params.get("out_trade_no");
+        String tradeNo = params.get("trade_no");
+        if (!"TRADE_SUCCESS".equals(tradeStatus) && !"TRADE_FINISHED".equals(tradeStatus)) {
+            log.info("支付宝通知忽略 status={} outTradeNo={}", tradeStatus, outTradeNo);
+            return null;
+        }
+        return markAlipayPaid(outTradeNo, tradeNo, params.toString());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public IapPaidOrder syncAlipayTrade(String orderId) {
+        CoPayOrder order = orderService.getById(orderId);
+        if (order == null) {
+            throw new JeecgBootException("支付订单不存在");
+        }
+        if ("paid".equals(order.getStatus())) {
+            return toPaid(order);
+        }
+        if (!"alipay".equals(order.getChannel()) || !"pending".equals(order.getStatus())) {
+            return toPaid(order);
+        }
+        AlipayTradeQueryResponse resp = alipayTradeClient.query(order.getOrderNo());
+        String status = resp.getTradeStatus();
+        if (!"TRADE_SUCCESS".equals(status) && !"TRADE_FINISHED".equals(status)) {
+            log.info("支付宝查单未支付 orderNo={} tradeStatus={} subCode={}",
+                    order.getOrderNo(), status, resp.getSubCode());
+            return toPaid(order);
+        }
+        return markAlipayPaid(order.getOrderNo(), resp.getTradeNo(),
+                StringUtils.defaultString(resp.getBody()));
+    }
+
+    private IapPaidOrder markAlipayPaid(String outTradeNo, String tradeNo, String raw) {
+        if (StringUtils.isBlank(outTradeNo)) {
+            throw new JeecgBootException("缺少商户订单号");
+        }
+        CoPayOrder order = orderService.lambdaQuery().eq(CoPayOrder::getOrderNo, outTradeNo).one();
+        if (order == null) {
+            throw new JeecgBootException("支付订单不存在: " + outTradeNo);
+        }
+        if ("paid".equals(order.getStatus())) {
+            return toPaid(order);
+        }
+        Date now = new Date();
+        order.setStatus("paid");
+        order.setPaidTime(now);
+        order.setUpdateTime(now);
+        order.setIapOrderId(StringUtils.defaultString(tradeNo));
+        String qr = readQrCode(order.getRawPayload());
+        order.setRawPayload(StringUtils.abbreviate(
+                (StringUtils.isNotBlank(qr) ? writeQrPayload(qr) + "\n" : "") + StringUtils.defaultString(raw),
+                4000));
+        order.setFailReason(null);
+        orderService.updateById(order);
+        log.info("支付宝支付成功 orderNo={} tradeNo={}", order.getOrderNo(), tradeNo);
+        return toPaid(order);
+    }
+
+    private String writeQrPayload(String qrCode) {
+        try {
+            ObjectNode node = objectMapper.createObjectNode();
+            node.put("qrCode", qrCode);
+            return objectMapper.writeValueAsString(node);
+        } catch (Exception e) {
+            return "{\"qrCode\":\"" + StringUtils.defaultString(qrCode) + "\"}";
+        }
+    }
+
+    private String readQrCode(String raw) {
+        if (StringUtils.isBlank(raw)) {
+            return null;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(raw);
+            String qr = node.path("qrCode").asText(null);
+            if (StringUtils.isNotBlank(qr)) {
+                return qr;
+            }
+        } catch (Exception ignored) {
+            /* not json */
+        }
+        return null;
+    }
+
+    private IapPaidOrder toPaid(CoPayOrder order) {
         IapPaidOrder vo = new IapPaidOrder();
         vo.setId(order.getId());
         vo.setOrderNo(order.getOrderNo());
         vo.setUserId(order.getUserId());
+        vo.setPlanId(order.getPlanId());
         vo.setPlanCode(order.getPlanCode());
+        vo.setAmountFen(order.getAmountFen());
+        vo.setChannel(order.getChannel());
         vo.setStatus(order.getStatus());
         vo.setProductId(order.getIapProductId());
+        vo.setIapOrderId(order.getIapOrderId());
+        vo.setQrCode(readQrCode(order.getRawPayload()));
         return vo;
     }
 

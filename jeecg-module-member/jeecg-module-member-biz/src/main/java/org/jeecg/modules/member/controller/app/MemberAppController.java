@@ -7,16 +7,22 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.modules.member.dto.IapVerifyDTO;
+import org.jeecg.modules.member.dto.PcMemberOrderConfirmDTO;
+import org.jeecg.modules.member.dto.PcMemberOrderCreateDTO;
 import org.jeecg.modules.member.service.MemberAppService;
 import org.jeecg.modules.member.vo.MemberMeVO;
 import org.jeecg.modules.member.vo.MemberPlanVO;
+import org.jeecg.modules.member.vo.PcMemberOrderVO;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -79,5 +85,50 @@ public class MemberAppController {
         log.info("收到 IAP 通知 jwsLen={}", jws.length());
         memberAppService.handleNotification(jws);
         return Result.ok("ok");
+    }
+
+    @AutoLog(value = "PC创建会员支付单")
+    @Operation(summary = "PC 创建会员支付单（支付宝 / Apple Pay）")
+    @PostMapping("/pc/order")
+    public Result<PcMemberOrderVO> createPcOrder(@RequestHeader("Authorization") String authorization,
+                                                 @RequestBody PcMemberOrderCreateDTO dto) {
+        return Result.ok(memberAppService.createPcOrder(authorization, dto));
+    }
+
+    @AutoLog(value = "PC查询会员支付单")
+    @Operation(summary = "PC 查询会员支付单")
+    @GetMapping("/pc/order/{orderId}")
+    public Result<PcMemberOrderVO> getPcOrder(@RequestHeader("Authorization") String authorization,
+                                              @PathVariable("orderId") String orderId) {
+        return Result.ok(memberAppService.getPcOrder(authorization, orderId));
+    }
+
+    @AutoLog(value = "PC确认会员支付")
+    @Operation(summary = "PC 确认会员支付并发货（支付宝走查单，勿传伪造凭证）")
+    @PostMapping("/pc/order/confirm")
+    public Result<MemberMeVO> confirmPcOrder(@RequestHeader("Authorization") String authorization,
+                                             @RequestBody PcMemberOrderConfirmDTO dto) {
+        return Result.ok(memberAppService.confirmPcOrder(authorization, dto));
+    }
+
+    @AutoLog(value = "PC同步支付宝订单")
+    @Operation(summary = "PC 主动查询支付宝支付结果并开通")
+    @PostMapping("/pc/order/{orderId}/sync")
+    public Result<PcMemberOrderVO> syncPcAlipay(@RequestHeader("Authorization") String authorization,
+                                                @PathVariable("orderId") String orderId) {
+        return Result.ok(memberAppService.syncPcAlipayOrder(authorization, orderId));
+    }
+
+    @Operation(summary = "支付宝异步通知")
+    @PostMapping("/alipay/notify")
+    public String alipayNotify(@RequestParam Map<String, String> params) {
+        log.info("收到支付宝异步通知 outTradeNo={} tradeStatus={}",
+                params.get("out_trade_no"), params.get("trade_status"));
+        try {
+            return memberAppService.handleAlipayNotify(params == null ? new HashMap<>() : params);
+        } catch (Exception e) {
+            log.warn("支付宝通知处理失败: {}", e.getMessage());
+            return "failure";
+        }
     }
 }

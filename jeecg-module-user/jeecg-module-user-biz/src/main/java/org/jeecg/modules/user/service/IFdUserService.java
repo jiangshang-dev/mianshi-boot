@@ -45,6 +45,11 @@ public interface IFdUserService extends IService<FdUser> {
     LoginResultVO passwordLogin(PasswordLoginDTO loginDTO);
 
     /**
+     * 用户名密码注册（PC / App 共用）
+     */
+    void register(org.jeecg.modules.user.dto.RegisterDTO registerDTO);
+
+    /**
      * 华为账号一键登录
      */
     LoginResultVO huaweiLogin(HuaweiLoginDTO loginDTO, HttpServletRequest request);

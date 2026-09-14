@@ -6,6 +6,7 @@ spring:
       - optional:classpath:config/application-liteflow.yml
       - optional:classpath:application-agentscope.yml
       - optional:classpath:application-huawei.yml
+      - optional:classpath:application-alipay.yml
   profiles:
     active: prod
 #    active: '@profile.name@'

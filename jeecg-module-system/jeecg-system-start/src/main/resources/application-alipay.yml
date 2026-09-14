@@ -1,0 +1,16 @@
+# 支付宝开放平台 · 码上Offer（RSA2）
+# 密钥文件放在本模块 resources/alipay/ 下，打包后走 classpath
+# 也可用环境变量覆盖：ALIPAY_PRIVATE_KEY_PATH / ALIPAY_PUBLIC_KEY_PATH / ALIPAY_NOTIFY_URL
+alipay:
+  enabled: ${ALIPAY_ENABLED:true}
+  app-id: ${ALIPAY_APP_ID:2021006197663854}
+  private-key: ${ALIPAY_PRIVATE_KEY:}
+  private-key-path: ${ALIPAY_PRIVATE_KEY_PATH:classpath:alipay/appPrivateKey_RSA2.txt}
+  alipay-public-key: ${ALIPAY_PUBLIC_KEY:}
+  alipay-public-key-path: ${ALIPAY_PUBLIC_KEY_PATH:classpath:alipay/alipayPublicKey_RSA2.txt}
+  gateway: ${ALIPAY_GATEWAY:https://openapi.alipay.com/gateway.do}
+  notify-url: ${ALIPAY_NOTIFY_URL:https://www.mianshi-offer.cn/jeecg-boot/api/member/alipay/notify}
+  return-url: ${ALIPAY_RETURN_URL:http://localhost:5173/member/pay}
+  charset: UTF-8
+  sign-type: RSA2
+  format: json

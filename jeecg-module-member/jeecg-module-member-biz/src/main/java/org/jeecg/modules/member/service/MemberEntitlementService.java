@@ -61,6 +61,18 @@ public class MemberEntitlementService {
 
     @Transactional(rollbackFor = Exception.class)
     public void grant(FdUser user, CoMemberPlan plan, String source, String orderId, String remark) {
+        if (user == null || plan == null) {
+            return;
+        }
+        if (StringUtils.isNotBlank(orderId)) {
+            Long exists = recordService.lambdaQuery()
+                    .eq(CoMemberRecord::getOrderId, orderId)
+                    .count();
+            if (exists != null && exists > 0) {
+                log.info("会员已按订单发放过 userId={} orderId={}", user.getId(), orderId);
+                return;
+            }
+        }
         Date now = new Date();
         Date start = now;
         Date end = null;
@@ -134,9 +146,11 @@ public class MemberEntitlementService {
             }
             end = new Date(base + TimeUnit.DAYS.toMillis(days));
             user.setMemberStatus(MEMBER_ACTIVE);
-            String granted = MemberPlanCodes.forDays(days);
+            int totalDays = (int) Math.max(1,
+                    Math.ceil((end.getTime() - now.getTime()) / (double) TimeUnit.DAYS.toMillis(1)));
+            String granted = MemberPlanCodes.forDays(totalDays);
             String current = user.getMemberPlanCode();
-            if (StringUtils.isBlank(current) || MemberPlanCodes.LIFETIME.equals(current)) {
+            if (MemberPlanCodes.canOverwriteByDays(current)) {
                 user.setMemberPlanCode(granted);
             }
             user.setMemberExpireTime(end.getTime());
