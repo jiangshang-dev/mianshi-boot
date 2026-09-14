@@ -171,6 +171,7 @@ public class ShiroConfig {
 
         //websocket排除
         filterChainDefinitionMap.put("/websocket/**", "anon");//系统通知和公告
+        filterChainDefinitionMap.put("/csSocket/**", "anon");//在线客服 WebSocket
         filterChainDefinitionMap.put("/newsWebsocket/**", "anon");//CMS模块
         filterChainDefinitionMap.put("/vxeSocket/**", "anon");//JVxeTable无痕刷新示例
         //App vue3版本查询版本接口
@@ -228,6 +229,8 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/api/forum/**", "anon");
         filterChainDefinitionMap.put("/api/book", "anon");
         filterChainDefinitionMap.put("/api/book/**", "anon");
+        filterChainDefinitionMap.put("/api/cs", "anon");
+        filterChainDefinitionMap.put("/api/cs/**", "anon");
         // App 用户登录（自建 JWT，不走 Jeecg X-Access-Token）
         filterChainDefinitionMap.put("/user/auth/**", "anon");
         filterChainDefinitionMap.put("/user/profile", "anon");

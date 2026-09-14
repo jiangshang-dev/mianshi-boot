@@ -35,9 +35,15 @@ public class WebsocketFilter implements Filter {
             redisUtil = SpringContextUtils.getBean(RedisUtil.class);
         }
         HttpServletRequest request = (HttpServletRequest)servletRequest;
+        String uri = request.getRequestURI() == null ? "" : request.getRequestURI();
+        // 在线客服使用独立鉴权（App JWT / 管理端页面已登录），不走 Jeecg Sec-WebSocket-Protocol
+        if (uri.contains("/csSocket/")) {
+            filterChain.doFilter(servletRequest, servletResponse);
+            return;
+        }
         String token = request.getHeader(TOKEN_KEY);
 
-        log.debug("Websocket连接 Token安全校验，Path = {}，token:{}", request.getRequestURI(), token);
+        log.debug("Websocket连接 Token安全校验，Path = {}，token:{}", uri, token);
 
         try {
             TokenUtils.verifyToken(token, commonApi, redisUtil);

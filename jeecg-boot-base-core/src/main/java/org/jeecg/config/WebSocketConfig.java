@@ -32,6 +32,8 @@ public class WebSocketConfig {
         bean.setFilter(websocketFilter());
         //TODO 临时注释掉，测试下线上socket总断的问题
         bean.addUrlPatterns("/taskCountSocket/*", "/websocket/*","/eoaSocket/*","/eoaNewChatSocket/*", "/newsWebsocket/*", "/dragChannelSocket/*", "/vxeSocket/*");
+        // 注意：不要把 /csSocket/* 放进 WebsocketFilter——它强制校验 Sec-WebSocket-Protocol 的 Jeecg Token，
+        // 会阻断 App/PC 用户端与客服端的匿名升级握手。
         return bean;
     }
 

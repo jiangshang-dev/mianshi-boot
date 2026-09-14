@@ -92,6 +92,7 @@
         <module>jeecg-module-forum</module>
         <module>jeecg-module-book</module>
         <module>jeecg-module-search</module>
+        <module>jeecg-module-customer-service</module>
     </modules>
     <repositories>
         <repository>

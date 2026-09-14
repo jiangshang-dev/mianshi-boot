@@ -93,6 +93,12 @@
             <artifactId>jeecg-module-book-biz</artifactId>
             <version>3.9.2</version>
         </dependency>
+        <!-- 在线客服 -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-customer-service-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
         <!-- 搜索 -->
         <dependency>
             <groupId>org.jeecg</groupId>
