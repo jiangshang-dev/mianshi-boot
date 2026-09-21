@@ -7,6 +7,7 @@ import org.jeecg.common.api.vo.Result;
 import org.jeecg.modules.weixin.service.WechatMpClient;
 import org.jeecg.modules.weixin.service.WxArticleService;
 import org.jeecg.modules.weixin.service.WxMpConfigService;
+import org.jeecg.modules.weixin.vo.WxArticleStashReq;
 import org.jeecg.modules.weixin.vo.WxMpConfigSaveReq;
 import org.jeecg.modules.weixin.vo.WxMpConfigVo;
 import org.jeecg.modules.weixin.entity.WxArticle;
@@ -72,15 +73,22 @@ public class WxDraftController {
         return Result.OK(data);
     }
 
+    @Operation(summary = "暂存文章，不提交公众号")
+    @PostMapping("/article/stash")
+    public Result<WxArticle> stash(@RequestBody WxArticleStashReq req) {
+        return Result.OK(wxArticleService.stash(req));
+    }
+
     @Operation(summary = "写入公众号草稿箱")
     @PostMapping("/article/draft")
-    public Result<WxArticle> draft(@RequestParam String title,
+    public Result<WxArticle> draft(@RequestParam(required = false) String articleId,
+                                   @RequestParam String title,
                                    @RequestParam(required = false) String author,
                                    @RequestParam(required = false) String digest,
                                    @RequestParam String content,
                                    @RequestParam(required = false) String contentMd,
                                    @RequestParam("cover") MultipartFile cover) {
-        return Result.OK(wxArticleService.publishDraft(title, author, digest, content, contentMd, cover));
+        return Result.OK(wxArticleService.publishDraft(articleId, title, author, digest, content, contentMd, cover));
     }
 
     @Operation(summary = "模板库")

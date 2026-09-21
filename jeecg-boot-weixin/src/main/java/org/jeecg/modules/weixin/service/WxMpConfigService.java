@@ -10,7 +10,6 @@ import org.jeecg.modules.weixin.entity.WxMpConfig;
 import org.jeecg.modules.weixin.mapper.WxMpConfigMapper;
 import org.jeecg.modules.weixin.vo.WxMpConfigSaveReq;
 import org.jeecg.modules.weixin.vo.WxMpConfigVo;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -18,12 +17,6 @@ import org.springframework.stereotype.Service;
 public class WxMpConfigService {
 
     private final WxMpConfigMapper wxMpConfigMapper;
-
-    @Value("${weixin.mp.app-id:}")
-    private String defaultAppId;
-
-    @Value("${weixin.mp.app-secret:}")
-    private String defaultAppSecret;
 
     public int currentTenantId() {
         String tenantId = TenantContext.getTenant();
@@ -39,25 +32,27 @@ public class WxMpConfigService {
 
     public WxMpConfigVo current() {
         WxMpConfig row = findRow();
-        MpCredential credential = resolve(row);
         WxMpConfigVo vo = new WxMpConfigVo();
-        vo.setAppId(credential.appId());
-        vo.setAppSecret(credential.appSecret());
+        vo.setAppId(row == null ? "" : StrUtil.blankToDefault(StrUtil.trim(row.getAppId()), ""));
+        vo.setAppSecret(row == null ? "" : StrUtil.blankToDefault(StrUtil.trim(row.getAppSecret()), ""));
         vo.setSecretSet(row != null && StrUtil.isNotBlank(row.getAppSecret()));
-        vo.setSource(usingTenant(row) ? "tenant" : "default");
-        vo.setDefaultAppId(StrUtil.blankToDefault(defaultAppId, ""));
+        vo.setSource(usingTenant(row) ? "tenant" : "empty");
         return vo;
     }
 
     public WxMpConfigVo save(WxMpConfigSaveReq req) {
         WxMpConfig row = findRow();
+        boolean clear = req != null && Boolean.TRUE.equals(req.getClearSecret());
+        if (clear) {
+            if (row != null) {
+                wxMpConfigMapper.deleteById(row.getId());
+            }
+            return current();
+        }
         String appId = req == null ? "" : StrUtil.trim(req.getAppId());
         String secret = req == null ? "" : StrUtil.trim(req.getAppSecret());
-        boolean clearSecret = req != null && Boolean.TRUE.equals(req.getClearSecret());
         String storedSecret = row == null ? null : row.getAppSecret();
-        if (clearSecret) {
-            storedSecret = null;
-        } else if (StrUtil.isNotBlank(secret)) {
+        if (StrUtil.isNotBlank(secret)) {
             storedSecret = secret;
         }
         String storedAppId = StrUtil.blankToDefault(appId, null);
@@ -77,33 +72,26 @@ public class WxMpConfigService {
         }
         wxMpConfigMapper.update(null, Wrappers.<WxMpConfig>lambdaUpdate()
                 .eq(WxMpConfig::getId, row.getId())
+                .eq(WxMpConfig::getTenantId, currentTenantId())
                 .set(WxMpConfig::getAppId, storedAppId)
                 .set(WxMpConfig::getAppSecret, storedSecret));
         return current();
     }
 
     public MpCredential credential() {
-        MpCredential credential = resolve(findRow());
-        if (StrUtil.isBlank(credential.appId()) || StrUtil.isBlank(credential.appSecret())) {
-            throw new JeecgBootException("请先在「公众号配置」填写 AppID 和 AppSecret，或在配置文件 weixin.mp 中提供默认值");
+        WxMpConfig row = findRow();
+        String appId = row == null ? "" : StrUtil.trim(row.getAppId());
+        String secret = row == null ? "" : StrUtil.trim(row.getAppSecret());
+        if (StrUtil.isBlank(appId) || StrUtil.isBlank(secret)) {
+            throw new JeecgBootException("请先在「公众号配置」填写本租户的 AppID 和 AppSecret");
         }
-        return credential;
+        return new MpCredential(appId, secret);
     }
 
     private WxMpConfig findRow() {
-        return wxMpConfigMapper.selectOne(Wrappers.lambdaQuery(WxMpConfig.class).last("limit 1"));
-    }
-
-    private MpCredential resolve(WxMpConfig row) {
-        String appId = row == null ? "" : StrUtil.trim(row.getAppId());
-        String secret = row == null ? "" : StrUtil.trim(row.getAppSecret());
-        if (StrUtil.isBlank(appId)) {
-            appId = StrUtil.trim(defaultAppId);
-        }
-        if (StrUtil.isBlank(secret)) {
-            secret = StrUtil.trim(defaultAppSecret);
-        }
-        return new MpCredential(appId, secret);
+        return wxMpConfigMapper.selectOne(Wrappers.<WxMpConfig>lambdaQuery()
+                .eq(WxMpConfig::getTenantId, currentTenantId())
+                .last("limit 1"));
     }
 
     private boolean usingTenant(WxMpConfig row) {
