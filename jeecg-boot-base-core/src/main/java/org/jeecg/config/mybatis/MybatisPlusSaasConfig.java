@@ -51,7 +51,7 @@ public class MybatisPlusSaasConfig {
      *  3.菜单表、租户表不做租户隔离
      *  4.通过拦截器MybatisInterceptor实现，增删改查数据 自动注入租户ID
      */
-    public static final Boolean OPEN_SYSTEM_TENANT_CONTROL = false;
+    public static final Boolean OPEN_SYSTEM_TENANT_CONTROL = true;
     
     /**
      * 哪些表需要做多租户 表需要添加一个字段 tenant_id
@@ -85,6 +85,8 @@ public class MybatisPlusSaasConfig {
         // 公众号草稿：按租户隔离，不依赖系统模块总开关
         TENANT_TABLE.add("wx_article");
         TENANT_TABLE.add("wx_mp_config");
+        TENANT_TABLE.add("wx_template");
+        TENANT_TABLE.add("wx_industry");
 
         //2.示例测试
         //TENANT_TABLE.add("demo");
