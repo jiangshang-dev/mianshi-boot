@@ -93,6 +93,7 @@
         <module>jeecg-module-book</module>
         <module>jeecg-module-search</module>
         <module>jeecg-module-customer-service</module>
+        <module>jeecg-boot-weixin</module>
     </modules>
     <repositories>
         <repository>

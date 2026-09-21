@@ -105,6 +105,12 @@
             <artifactId>jeecg-module-search-biz</artifactId>
             <version>3.9.2</version>
         </dependency>
+        <!-- 公众号草稿 -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-boot-weixin</artifactId>
+            <version>3.9.2</version>
+        </dependency>
 
     </dependencies>
 

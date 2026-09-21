@@ -8,5 +8,5 @@ spring:
       - optional:classpath:application-huawei.yml
       - optional:classpath:application-alipay.yml
   profiles:
-    active: prod
-#    active: '@profile.name@'
+#    active: prod
+    active: '@profile.name@'

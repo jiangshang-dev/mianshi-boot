@@ -82,6 +82,10 @@ public class MybatisPlusSaasConfig {
             TENANT_TABLE.add("airag_model");
         }
 
+        // 公众号草稿：按租户隔离，不依赖系统模块总开关
+        TENANT_TABLE.add("wx_article");
+        TENANT_TABLE.add("wx_mp_config");
+
         //2.示例测试
         //TENANT_TABLE.add("demo");
         //3.online租户隔离测试

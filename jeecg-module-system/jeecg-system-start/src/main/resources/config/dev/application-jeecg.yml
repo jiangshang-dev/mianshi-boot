@@ -70,3 +70,9 @@ jeecg:
 #    # 兼容旧配置项，便于人工查阅
 #    baseUrl: http://localhost:9200
 
+# 公众号草稿默认账号。租户在「公众号配置」里保存后优先用租户自己的，没配才回落到这里。
+weixin:
+  mp:
+    app-id: wx0917a833abd96781
+    app-secret: 47835d58bf0af80266829d7ca1fd42bd
+
