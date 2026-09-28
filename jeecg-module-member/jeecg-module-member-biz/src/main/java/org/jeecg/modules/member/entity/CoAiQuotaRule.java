@@ -27,7 +27,7 @@ public class CoAiQuotaRule implements Serializable {
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date updateTime;
     @Excel(name = "场景", width = 16)
-    @Schema(description = "question_ai/interview_ai")
+    @Schema(description = "question_ai/interview_ai/listen_ai")
     private String scene;
     @Excel(name = "周期", width = 10)
     @Schema(description = "day/month")

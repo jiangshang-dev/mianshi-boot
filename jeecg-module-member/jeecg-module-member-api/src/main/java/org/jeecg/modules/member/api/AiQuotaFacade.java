@@ -7,6 +7,8 @@ public interface AiQuotaFacade {
 
     String SCENE_QUESTION_AI = "question_ai";
     String SCENE_INTERVIEW_AI = "interview_ai";
+    /** AI 辅助面试：每提交一道面试官问题扣一次 */
+    String SCENE_LISTEN_AI = "listen_ai";
     String QUOTA_PREFIX = "[MEMBER_QUOTA]";
 
     /**

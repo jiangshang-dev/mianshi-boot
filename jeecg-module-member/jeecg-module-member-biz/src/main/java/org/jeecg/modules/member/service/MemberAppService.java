@@ -73,6 +73,7 @@ public class MemberAppService {
         }
         vo.setQuestionAi(quotaService.snapshot(user, AiQuotaFacade.SCENE_QUESTION_AI));
         vo.setInterviewAi(quotaService.snapshot(user, AiQuotaFacade.SCENE_INTERVIEW_AI));
+        vo.setListenAi(quotaService.snapshot(user, AiQuotaFacade.SCENE_LISTEN_AI));
         vo.setPlans(listOnSalePlans());
         vo.setMemberEnabled(quotaService.isMemberGateOn());
         return vo;

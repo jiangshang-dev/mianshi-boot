@@ -18,5 +18,6 @@ public class MemberMeVO {
     private Long expireTime;
     private MemberQuotaVO questionAi;
     private MemberQuotaVO interviewAi;
+    private MemberQuotaVO listenAi;
     private List<MemberPlanVO> plans = new ArrayList<>();
 }

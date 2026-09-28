@@ -19,6 +19,7 @@ public class CoAppSettingService extends ServiceImpl<CoAppSettingMapper, CoAppSe
     public static final String KEY_MEMBER = "member_enabled";
     public static final String KEY_BLOG = "blog_enabled";
     public static final String KEY_FORUM = "forum_enabled";
+    public static final String KEY_LISTEN_AI = "listen_ai_enabled";
     public static final String CLOSED_MSG = "评论区已关闭";
 
     public AppFeatureVo getFeatures() {
@@ -29,6 +30,7 @@ public class CoAppSettingService extends ServiceImpl<CoAppSettingMapper, CoAppSe
         vo.setMemberEnabled(isOn(KEY_MEMBER));
         vo.setBlogEnabled(isOn(KEY_BLOG));
         vo.setForumEnabled(isOn(KEY_FORUM));
+        vo.setListenAiEnabled(isOn(KEY_LISTEN_AI));
         return vo;
     }
 
@@ -54,6 +56,7 @@ public class CoAppSettingService extends ServiceImpl<CoAppSettingMapper, CoAppSe
         write(KEY_MEMBER, "appset_member", req.isMemberEnabled());
         write(KEY_BLOG, "appset_blog", req.isBlogEnabled());
         write(KEY_FORUM, "appset_forum", req.isForumEnabled());
+        write(KEY_LISTEN_AI, "appset_listen", req.isListenAiEnabled());
         return getFeatures();
     }
 

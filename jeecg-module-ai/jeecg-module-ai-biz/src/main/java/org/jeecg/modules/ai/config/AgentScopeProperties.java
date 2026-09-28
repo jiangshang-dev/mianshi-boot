@@ -20,6 +20,9 @@ public class AgentScopeProperties {
     /** 管理端题库答案润色，与面试/讲解提示词隔离 */
     private String polishAgentName = "mianshi-answer-polish";
     private String polishSysPrompt = "classpath:prompts/mianshi-answer-polish.txt";
+    /** AI 辅助面试：只根据面试官原话写候选人答法，与模拟面试官提示词隔离 */
+    private String listenAgentName = "mianshi-listen-candidate";
+    private String listenSysPrompt = "classpath:prompts/mianshi-listen-candidate.txt";
     private int timeoutSeconds = 180;
     private Redis redis = new Redis();
 

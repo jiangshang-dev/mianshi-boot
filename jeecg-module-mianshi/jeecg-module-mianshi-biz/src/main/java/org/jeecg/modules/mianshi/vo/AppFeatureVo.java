@@ -16,4 +16,6 @@ public class AppFeatureVo {
     private boolean blogEnabled = true;
     /** 底部广场 Tab，关闭后 App 彻底不显示 */
     private boolean forumEnabled = true;
+    /** 首页「AI辅助面试」：听真人面试官，给候选人答法 */
+    private boolean listenAiEnabled = true;
 }

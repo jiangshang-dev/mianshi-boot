@@ -46,8 +46,10 @@ public class CoAiChatSessionAdminController extends JeecgController<CoAiChatSess
         QueryWrapper<CoAiChatSession> qw = QueryGenerator.initQueryWrapper(query, req.getParameterMap());
         if ("interview".equals(scene)) {
             qw.eq("question_id", "interview");
+        } else if ("listen".equals(scene)) {
+            qw.eq("question_id", "listen");
         } else if ("chat".equals(scene)) {
-            qw.ne("question_id", "interview");
+            qw.notIn("question_id", "interview", "listen");
         }
         if (org.apache.commons.lang3.StringUtils.isNotBlank(username)) {
             java.util.List<String> ids = service.getBaseMapper().findUserIdsByKeyword(username.trim());

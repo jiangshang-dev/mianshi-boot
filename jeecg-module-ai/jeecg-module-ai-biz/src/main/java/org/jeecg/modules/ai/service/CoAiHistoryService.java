@@ -20,6 +20,7 @@ public class CoAiHistoryService {
 
     public static final String SCENE_INTERVIEW = "interview";
     public static final String SCENE_CHAT = "chat";
+    public static final String SCENE_LISTEN = "listen";
 
     private final CoAiChatSessionMapper sessionMapper;
     private final CoAiChatMessageMapper messageMapper;
@@ -34,8 +35,10 @@ public class CoAiHistoryService {
                 .orderByDesc(CoAiChatSession::getCreateTime);
         if (SCENE_INTERVIEW.equals(scene)) {
             qw.eq(CoAiChatSession::getQuestionId, SCENE_INTERVIEW);
+        } else if (SCENE_LISTEN.equals(scene)) {
+            qw.eq(CoAiChatSession::getQuestionId, SCENE_LISTEN);
         } else if (SCENE_CHAT.equals(scene)) {
-            qw.ne(CoAiChatSession::getQuestionId, SCENE_INTERVIEW);
+            qw.notIn(CoAiChatSession::getQuestionId, SCENE_INTERVIEW, SCENE_LISTEN);
         }
         List<CoAiChatSession> rows = sessionMapper.selectList(qw);
         List<AiSessionAppVo> list = new ArrayList<>();
@@ -75,11 +78,23 @@ public class CoAiHistoryService {
     }
 
     public static String sceneOf(String questionId) {
-        return SCENE_INTERVIEW.equals(questionId) ? SCENE_INTERVIEW : SCENE_CHAT;
+        if (SCENE_INTERVIEW.equals(questionId)) {
+            return SCENE_INTERVIEW;
+        }
+        if (SCENE_LISTEN.equals(questionId)) {
+            return SCENE_LISTEN;
+        }
+        return SCENE_CHAT;
     }
 
     public static String sceneLabel(String questionId) {
-        return SCENE_INTERVIEW.equals(questionId) ? "AI面试" : "AI问答";
+        if (SCENE_INTERVIEW.equals(questionId)) {
+            return "AI面试";
+        }
+        if (SCENE_LISTEN.equals(questionId)) {
+            return "AI辅助面试";
+        }
+        return "AI问答";
     }
 
     private static AiSessionAppVo toSessionVo(CoAiChatSession row) {
