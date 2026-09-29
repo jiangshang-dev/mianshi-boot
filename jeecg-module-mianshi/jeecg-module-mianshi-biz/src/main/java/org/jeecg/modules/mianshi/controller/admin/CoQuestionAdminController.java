@@ -1,6 +1,8 @@
 package org.jeecg.modules.mianshi.controller.admin;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import jakarta.annotation.Resource;
+import org.jeecg.common.util.RedisUtil;
 import org.jeecg.modules.mianshi.util.MianshiIds;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -27,12 +29,16 @@ import org.springframework.web.servlet.ModelAndView;
 
 import java.util.Arrays;
 
+import static org.jeecg.common.constant.RedisConstant.QUESTION_DETAIL;
+
 @Slf4j
 @Tag(name = "码上Offer-题目管理")
 @RestController
 @RequestMapping("/mianshi/question")
 public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQuestionService> {
 
+    @Resource
+    private RedisUtil redisUtil;
     @Autowired
     private CoCategoryService categoryService;
 
@@ -61,6 +67,8 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
         }
         fillCategory(entity, true);
         service.save(entity);
+        // 清除题目详情缓存
+        redisUtil.removeAll(QUESTION_DETAIL + entity.getId());
         categoryService.refreshArticleCount(entity.getCategoryId());
         // 同步题目到搜索索引
         publishQuestionSearch(entity);
@@ -81,6 +89,8 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
                 && !old.getCategoryId().equals(entity.getCategoryId())) {
             categoryService.refreshArticleCount(old.getCategoryId());
         }
+        // 清除题目详情缓存
+        redisUtil.removeAll(QUESTION_DETAIL + entity.getId());
         // 编辑后同步搜索索引
         publishQuestionSearch(service.getById(entity.getId()));
         return Result.OK("编辑成功!");
@@ -92,6 +102,8 @@ public class CoQuestionAdminController extends JeecgController<CoQuestion, CoQue
     public Result<String> delete(@RequestParam String id) {
         CoQuestion old = service.getById(id);
         service.removeById(id);
+        // 清除题目详情缓存
+        redisUtil.removeAll(QUESTION_DETAIL + id);
         if (old != null) {
             categoryService.refreshArticleCount(old.getCategoryId());
         }

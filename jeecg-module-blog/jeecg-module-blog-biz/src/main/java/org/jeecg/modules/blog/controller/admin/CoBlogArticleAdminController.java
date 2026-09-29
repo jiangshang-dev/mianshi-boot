@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -14,6 +15,7 @@ import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.system.base.controller.JeecgController;
 import org.jeecg.common.system.query.QueryGenerator;
 import org.jeecg.common.util.IdGeneratorUtil;
+import org.jeecg.common.util.RedisUtil;
 import org.jeecg.modules.blog.entity.CoBlogArticle;
 import org.jeecg.modules.blog.entity.CoBlogCategory;
 import org.jeecg.modules.blog.service.CoBlogArticleService;
@@ -38,11 +40,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.jeecg.common.constant.RedisConstant.ARTICLE_DETAIL;
+
 @Slf4j
 @Tag(name = "码上Offer-专栏文章")
 @RestController
 @RequestMapping("/mianshi/blogArticle")
 public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle, CoBlogArticleService> {
+
+    @Resource
+    private RedisUtil redisUtil;
 
     @Autowired
     private CoBlogCategoryService categoryService;
@@ -73,6 +80,8 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
         fillDefaults(entity, true);
         entity.setIpAddress(IpUtils.getIpAddr(request));
         service.save(entity);
+        // 新增后刷新缓存
+        redisUtil.removeAll(ARTICLE_DETAIL + entity.getId());
         // 新增后同步搜索索引
         publishBlogSearch(entity);
         log.info("新增专栏文章 id={} title={} vip={} rec={}", entity.getId(), entity.getTitle(),
@@ -107,6 +116,8 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
             entity.setVipOnly(db.getVipOnly());
         }
         service.updateById(entity);
+        // 新增后刷新缓存
+        redisUtil.removeAll(ARTICLE_DETAIL + entity.getId());
         // 完整编辑后同步搜索索引
         publishBlogSearch(service.getById(entity.getId()));
         return Result.OK("编辑成功!");
@@ -170,6 +181,8 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
         service.removeById(id);
         // 删除专栏：通知 ES 删文档
         searchSyncProducer.sendDelete(SearchSyncMessage.TYPE_BLOG, id);
+        // 新增后刷新缓存
+        redisUtil.removeAll(ARTICLE_DETAIL + id);
         return Result.OK("删除成功!");
     }
 

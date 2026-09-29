@@ -6,10 +6,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jeecg.common.api.vo.Result;
+import org.jeecg.modules.member.dto.AppMemberOrderCreateDTO;
 import org.jeecg.modules.member.dto.IapVerifyDTO;
 import org.jeecg.modules.member.dto.PcMemberOrderConfirmDTO;
 import org.jeecg.modules.member.dto.PcMemberOrderCreateDTO;
 import org.jeecg.modules.member.service.MemberAppService;
+import org.jeecg.modules.pay.api.AppPayPrepare;
 import org.jeecg.modules.member.vo.MemberMeVO;
 import org.jeecg.modules.member.vo.MemberPlanVO;
 import org.jeecg.modules.member.vo.PcMemberOrderVO;
@@ -85,6 +87,22 @@ public class MemberAppController {
         log.info("收到 IAP 通知 jwsLen={}", jws.length());
         memberAppService.handleNotification(jws);
         return Result.ok("ok");
+    }
+
+    @AutoLog(value = "App创建会员支付单")
+    @Operation(summary = "App 创建会员支付单（当前支付宝，预留微信 / 华为）")
+    @PostMapping("/app/order")
+    public Result<AppPayPrepare> createAppOrder(@RequestHeader("Authorization") String authorization,
+                                                @RequestBody AppMemberOrderCreateDTO dto) {
+        return Result.ok(memberAppService.createAppOrder(authorization, dto));
+    }
+
+    @AutoLog(value = "App同步支付宝订单")
+    @Operation(summary = "App 主动查询支付宝支付结果并开通")
+    @PostMapping("/app/order/{orderId}/sync")
+    public Result<PcMemberOrderVO> syncAppAlipay(@RequestHeader("Authorization") String authorization,
+                                                 @PathVariable("orderId") String orderId) {
+        return Result.ok(memberAppService.syncPcAlipayOrder(authorization, orderId));
     }
 
     @AutoLog(value = "PC创建会员支付单")

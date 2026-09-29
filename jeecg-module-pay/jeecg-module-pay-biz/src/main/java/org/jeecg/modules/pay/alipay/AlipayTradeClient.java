@@ -4,10 +4,13 @@ import com.alipay.api.AlipayApiException;
 import com.alipay.api.AlipayClient;
 import com.alipay.api.DefaultAlipayClient;
 import com.alipay.api.internal.util.AlipaySignature;
+import com.alipay.api.request.AlipayTradeAppPayRequest;
 import com.alipay.api.request.AlipayTradePrecreateRequest;
 import com.alipay.api.request.AlipayTradeQueryRequest;
+import com.alipay.api.response.AlipayTradeAppPayResponse;
 import com.alipay.api.response.AlipayTradePrecreateResponse;
 import com.alipay.api.response.AlipayTradeQueryResponse;
+import com.alipay.api.domain.AlipayTradeAppPayModel;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.annotation.PostConstruct;
@@ -96,6 +99,44 @@ public class AlipayTradeClient {
             throw e;
         } catch (Exception e) {
             throw new JeecgBootException("支付宝预下单异常: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 鸿蒙 / App 收银台下单。只在本地签名，返回 orderStr，由客户端 SDK 拉起支付宝。
+     */
+    public String appPay(String outTradeNo, String subject, int amountFen, String body) {
+        ensureClient();
+        if (amountFen <= 0) {
+            throw new JeecgBootException("支付金额必须大于 0");
+        }
+        if (StringUtils.isBlank(properties.getNotifyUrl())) {
+            throw new JeecgBootException("未配置 alipay.notify-url，无法发起 App 支付");
+        }
+        try {
+            AlipayTradeAppPayModel model = new AlipayTradeAppPayModel();
+            model.setOutTradeNo(outTradeNo);
+            model.setTotalAmount(fenToYuan(amountFen));
+            model.setSubject(StringUtils.abbreviate(StringUtils.defaultIfBlank(subject, "码上Offer会员"), 128));
+            if (StringUtils.isNotBlank(body)) {
+                model.setBody(StringUtils.abbreviate(body, 128));
+            }
+            model.setProductCode("QUICK_MSECURITY_PAY");
+            model.setTimeoutExpress("30m");
+
+            AlipayTradeAppPayRequest request = new AlipayTradeAppPayRequest();
+            request.setBizModel(model);
+            request.setNotifyUrl(properties.getNotifyUrl());
+            AlipayTradeAppPayResponse response = client.sdkExecute(request);
+            if (response == null || StringUtils.isBlank(response.getBody())) {
+                throw new JeecgBootException("支付宝未返回订单串");
+            }
+            log.info("支付宝 App 下单成功 outTradeNo={}", outTradeNo);
+            return response.getBody();
+        } catch (JeecgBootException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new JeecgBootException("支付宝 App 下单异常: " + e.getMessage());
         }
     }
 

@@ -52,7 +52,7 @@ public class CoResumeAppController {
         if (StringUtils.isBlank(userId)) {
             return Result.error("userId 不能为空");
         }
-        CoResume resume = resumeService.getCurrent(userId);
+        CoResume resume = resumeService.ensureParsed(userId);
         if (resume == null) {
             return Result.OK(null);
         }
@@ -104,6 +104,12 @@ public class CoResumeAppController {
                 text,
                 savePath
         );
+        if (!ResumeTextExtractor.parsed(saved.getTextContent())) {
+            saved = resumeService.ensureParsed(userId);
+        }
+        if (saved == null || !ResumeTextExtractor.parsed(saved.getTextContent())) {
+            return Result.OK(ResumeTextExtractor.UNPARSED_MESSAGE, toVo(saved == null ? new CoResume() : saved));
+        }
         return Result.OK(toVo(saved));
     }
 

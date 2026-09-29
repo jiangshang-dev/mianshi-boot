@@ -39,7 +39,6 @@ public class AiChatController {
     private final AiPolishService aiPolishService;
 
     @AutoLog(value = "App题目讲解-流式对话")
-
     @Operation(summary = "题目讲解-流式对话")
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<AiChatChunk> chat(@RequestBody AiChatRequest request, HttpServletRequest httpRequest, HttpServletResponse response) {

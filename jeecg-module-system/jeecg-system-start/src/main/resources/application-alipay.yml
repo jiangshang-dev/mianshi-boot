@@ -3,7 +3,7 @@
 # 也可用环境变量覆盖：ALIPAY_PRIVATE_KEY_PATH / ALIPAY_PUBLIC_KEY_PATH / ALIPAY_NOTIFY_URL
 alipay:
   enabled: ${ALIPAY_ENABLED:true}
-  app-id: ${ALIPAY_APP_ID:2021006197663854}
+  app-id: ${ALIPAY_APP_ID:2021007105684003}
   private-key: ${ALIPAY_PRIVATE_KEY:}
   private-key-path: ${ALIPAY_PRIVATE_KEY_PATH:classpath:alipay/appPrivateKey_RSA2.txt}
   alipay-public-key: ${ALIPAY_PUBLIC_KEY:}

@@ -78,8 +78,8 @@ public class AiQuotaService implements AiQuotaFacade {
         }
         if (snapshot.getLimit() <= 0 || snapshot.getRemain() <= 0) {
             String msg = snapshot.isMember()
-                    ? "本周期会员次数已用完"
-                    : (snapshot.getLimit() <= 0 ? "该功能需开通会员后使用" : "今日免费次数已用完，开通会员后可继续使用");
+                    ? "本周期次数已用完，请升级会员后继续使用"
+                    : (snapshot.getLimit() <= 0 ? "该功能需开通会员后使用" : "今日免费次数已用完，请开通会员后继续使用");
             log.info("AI额度拦截 userId={} scene={} used={} limit={}", id, scene, snapshot.getUsed(), snapshot.getLimit());
             return QUOTA_PREFIX + msg;
         }

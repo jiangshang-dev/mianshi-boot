@@ -11,17 +11,21 @@ import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.util.IdGeneratorUtil;
 import org.jeecg.modules.pay.alipay.AlipayTradeClient;
 import org.jeecg.modules.pay.api.AlipayQrResult;
+import org.jeecg.modules.pay.api.AppPayPrepare;
 import org.jeecg.modules.pay.api.IapNotifyEvent;
 import org.jeecg.modules.pay.api.IapPaidCommand;
 import org.jeecg.modules.pay.api.IapPaidOrder;
 import org.jeecg.modules.pay.api.IapPayFacade;
 import org.jeecg.modules.pay.api.IapPurchaseSnapshot;
+import org.jeecg.modules.pay.api.PayChannels;
+import org.jeecg.modules.pay.channel.MemberPayChannel;
 import org.jeecg.modules.pay.entity.CoPayOrder;
 import org.jeecg.modules.pay.iap.HuaweiIapClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -29,9 +33,13 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class IapPayFacadeImpl implements IapPayFacade {
 
+    private static final List<String> PAID_CHANNELS = List.of(
+            PayChannels.ALIPAY, PayChannels.WECHAT, PayChannels.HUAWEI, "huawei_iap", "iap", "apple_pay");
+
     private final HuaweiIapClient iapClient;
     private final CoPayOrderService orderService;
     private final AlipayTradeClient alipayTradeClient;
+    private final List<MemberPayChannel> payChannels;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
@@ -318,6 +326,61 @@ public class IapPayFacadeImpl implements IapPayFacade {
                 StringUtils.defaultString(resp.getBody()));
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AppPayPrepare prepareAppPay(Long userId, String planId, String planCode, Integer amountFen,
+                                       String channel, String subject) {
+        if (userId == null || StringUtils.isAnyBlank(planId, planCode)) {
+            throw new JeecgBootException("支付参数不完整");
+        }
+        String normalized = StringUtils.defaultIfBlank(channel, PayChannels.ALIPAY).trim().toLowerCase();
+        MemberPayChannel payChannel = payChannels.stream()
+                .filter(item -> normalized.equals(item.code()))
+                .findFirst()
+                .orElseThrow(() -> new JeecgBootException("不支持的支付渠道: " + channel));
+        Date now = new Date();
+        CoPayOrder order = new CoPayOrder();
+        order.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
+        order.setCreateTime(now);
+        order.setUpdateTime(now);
+        order.setOrderNo("APP" + IdGeneratorUtil.getSnowflakeNextIdStr());
+        order.setUserId(userId);
+        order.setPlanId(planId);
+        order.setPlanCode(planCode);
+        order.setAmountFen(amountFen == null ? 0 : amountFen);
+        order.setChannel(normalized);
+        order.setStatus("pending");
+        order.setPurchaseToken("app_" + order.getId());
+        orderService.save(order);
+        String clientPayload = payChannel.start(order, subject);
+        if (StringUtils.isNotBlank(clientPayload)) {
+            order.setRawPayload(writeClientPayload(clientPayload));
+            order.setUpdateTime(new Date());
+            orderService.updateById(order);
+        }
+        AppPayPrepare prepare = new AppPayPrepare();
+        prepare.setOrderId(order.getId());
+        prepare.setOrderNo(order.getOrderNo());
+        prepare.setChannel(normalized);
+        prepare.setStatus(order.getStatus());
+        prepare.setOrderStr(clientPayload);
+        log.info("App 待支付单已创建 orderNo={} channel={} userId={}", order.getOrderNo(), normalized, userId);
+        return prepare;
+    }
+
+    @Override
+    public boolean hasPaidMembership(Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        Long count = orderService.lambdaQuery()
+                .eq(CoPayOrder::getUserId, userId)
+                .eq(CoPayOrder::getStatus, "paid")
+                .in(CoPayOrder::getChannel, PAID_CHANNELS)
+                .count();
+        return count != null && count > 0;
+    }
+
     private IapPaidOrder markAlipayPaid(String outTradeNo, String tradeNo, String raw) {
         if (StringUtils.isBlank(outTradeNo)) {
             throw new JeecgBootException("缺少商户订单号");
@@ -342,6 +405,16 @@ public class IapPayFacadeImpl implements IapPayFacade {
         orderService.updateById(order);
         log.info("支付宝支付成功 orderNo={} tradeNo={}", order.getOrderNo(), tradeNo);
         return toPaid(order);
+    }
+
+    private String writeClientPayload(String orderStr) {
+        try {
+            ObjectNode node = objectMapper.createObjectNode();
+            node.put("orderStr", orderStr);
+            return objectMapper.writeValueAsString(node);
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private String writeQrPayload(String qrCode) {

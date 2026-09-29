@@ -58,4 +58,15 @@ public interface IapPayFacade {
      * 主动查询支付宝交易状态；若已支付则落库。用于本地无公网回调时的轮询兜底。
      */
     IapPaidOrder syncAlipayTrade(String orderId);
+
+    /**
+     * App 创建待支付单并生成客户端拉起参数。支付宝返回 orderStr；微信、华为走同一入口，未开通时抛错。
+     */
+    AppPayPrepare prepareAppPay(Long userId, String planId, String planCode, Integer amountFen,
+                                String channel, String subject);
+
+    /**
+     * 是否有过付费开通（签到、后台赠送不算）。
+     */
+    boolean hasPaidMembership(Long userId);
 }

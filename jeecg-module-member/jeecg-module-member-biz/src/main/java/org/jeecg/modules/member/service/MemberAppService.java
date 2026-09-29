@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.modules.member.api.AiQuotaFacade;
+import org.jeecg.modules.member.dto.AppMemberOrderCreateDTO;
 import org.jeecg.modules.member.dto.IapVerifyDTO;
 import org.jeecg.modules.member.dto.PcMemberOrderConfirmDTO;
 import org.jeecg.modules.member.dto.PcMemberOrderCreateDTO;
@@ -13,7 +14,9 @@ import org.jeecg.modules.member.util.MemberPlanCodes;
 import org.jeecg.modules.member.vo.MemberMeVO;
 import org.jeecg.modules.member.vo.MemberPlanVO;
 import org.jeecg.modules.member.vo.PcMemberOrderVO;
+import org.jeecg.modules.pay.api.AppPayPrepare;
 import org.jeecg.modules.pay.api.IapNotifyEvent;
+import org.jeecg.modules.pay.api.PayChannels;
 import org.jeecg.modules.pay.api.IapPaidCommand;
 import org.jeecg.modules.pay.api.IapPaidOrder;
 import org.jeecg.modules.pay.api.IapPayFacade;
@@ -44,6 +47,7 @@ public class MemberAppService {
         MemberMeVO vo = new MemberMeVO();
         boolean member = entitlementService.isActiveMember(user);
         vo.setMember(member);
+        vo.setPaidMember(iapPayFacade.hasPaidMembership(user.getId()));
         vo.setExpireTime(user.getMemberExpireTime());
         vo.setLifetime(member && MemberPlanCodes.isTrueLifetime(user.getMemberExpireTime()));
         String rawCode = StringUtils.defaultString(user.getMemberPlanCode());
@@ -162,6 +166,26 @@ public class MemberAppService {
             order = iapPayFacade.findOrder(order.getId());
         }
         return toPcOrderVo(order, plan);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AppPayPrepare createAppOrder(String authorization, AppMemberOrderCreateDTO dto) {
+        FdUser user = userService.requireActiveUser(authorization);
+        if (dto == null || StringUtils.isBlank(dto.getPlanId())) {
+            throw new JeecgBootException("请选择会员套餐");
+        }
+        CoMemberPlan plan = planService.getById(dto.getPlanId());
+        if (plan == null || plan.getStatus() == null || plan.getStatus() != 1) {
+            throw new JeecgBootException("套餐不存在或已下架");
+        }
+        String channel = StringUtils.defaultIfBlank(dto.getChannel(), PayChannels.ALIPAY);
+        return iapPayFacade.prepareAppPay(
+                user.getId(),
+                plan.getId(),
+                plan.getCode(),
+                plan.getPriceFen(),
+                channel,
+                "码上Offer-" + plan.getName());
     }
 
     public PcMemberOrderVO getPcOrder(String authorization, String orderId) {

@@ -1,10 +1,13 @@
 package org.jeecg.modules.mianshi.service;
 
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import jakarta.annotation.Resource;
 import org.apache.commons.lang3.StringUtils;
+import org.jeecg.common.util.RedisUtil;
 import org.jeecg.modules.mianshi.entity.CoCategory;
 import org.jeecg.modules.mianshi.entity.CoQuestion;
 import org.jeecg.modules.mianshi.mapper.CoQuestionMapper;
@@ -17,9 +20,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static org.jeecg.common.constant.RedisConstant.QUESTION_DETAIL;
+
 @Service
 public class CoQuestionService extends ServiceImpl<CoQuestionMapper, CoQuestion> {
 
+    @Resource
+    private RedisUtil redisUtil;
     @Autowired
     private CoCategoryService categoryService;
 
@@ -83,13 +90,27 @@ public class CoQuestionService extends ServiceImpl<CoQuestionMapper, CoQuestion>
     }
 
     public QuestionAppVo getDetail(String id) {
-        CoQuestion q = getByIdOrNull(id);
-        if (q == null) {
-            return null;
+        String key = QUESTION_DETAIL + id;
+        // 查询缓存
+        Object question = redisUtil.get(key);
+        if (question == null) {
+            CoQuestion q = getByIdOrNull(id);
+            if (q == null) {
+                // 防止缓存穿透，设置过期时间为10秒，缓存空值
+                redisUtil.set(key, "", 10);
+                return null;
+            }
+            q.setViewCount((q.getViewCount() == null ? 0 : q.getViewCount()) + 1);
+            updateById(q);
+            // 更新redis
+            redisUtil.set(key, JSONUtil.toJsonStr(toVo(q)));
+            return toVo(q);
+        } else {
+            if (question.equals("")) {
+                return null;
+            }
+            return JSONUtil.toBean(question.toString(), QuestionAppVo.class);
         }
-        q.setViewCount((q.getViewCount() == null ? 0 : q.getViewCount()) + 1);
-        updateById(q);
-        return toVo(q);
     }
 
     public List<QuestionAppVo> search(String keyword) {

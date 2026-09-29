@@ -1,15 +1,23 @@
 package org.jeecg.modules.mianshi.service;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.modules.mianshi.entity.CoResume;
 import org.jeecg.modules.mianshi.mapper.CoResumeMapper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Date;
 
+@Slf4j
 @Service
 public class CoResumeService extends ServiceImpl<CoResumeMapper, CoResume> {
+
+    @Value("${jeecg.path.upload:}")
+    private String uploadpath;
 
     public CoResume getCurrent(String userId) {
         if (StringUtils.isBlank(userId)) {
@@ -48,24 +56,71 @@ public class CoResumeService extends ServiceImpl<CoResumeMapper, CoResume> {
         if (preview.length() > 2000) {
             preview = preview.substring(0, 2000);
         }
-        current.setTextPreview(preview);
-        String content = StringUtils.isNotBlank(textContent) ? textContent : textPreview;
+        String content = ResumeTextExtractor.parsed(textContent) ? textContent : "";
         current.setTextContent(content);
         boolean parsed = ResumeTextExtractor.parsed(content);
         current.setParseStatus(parsed ? "done" : "pending");
         if (parsed) {
             current.setParseError(null);
-        } else if (StringUtils.isBlank(content)) {
-            current.setParseError("未能解析出正文");
-            if (StringUtils.isBlank(preview)) {
-                current.setTextPreview("文件已上传到云端，但未能抽出正文。扫描件 PDF 暂不支持。");
-            }
+            current.setTextPreview(ResumeTextExtractor.parsed(preview) ? preview : ResumeTextExtractor.preview(content));
         } else {
-            current.setParseError(null);
+            current.setParseError("未能解析出正文");
+            current.setTextPreview(ResumeTextExtractor.UNPARSED_MESSAGE);
         }
         current.setUpdateTime(now);
         saveOrUpdate(current);
         return current;
+    }
+
+    /**
+     * 当前简历还没有正文时，用已保存的本地文件再解析一次，并写回 co_resume。
+     */
+    public CoResume ensureParsed(String userId) {
+        CoResume current = getCurrent(userId);
+        if (current == null || ResumeTextExtractor.parsed(current.getTextContent())) {
+            return current;
+        }
+        if ("failed".equals(current.getParseStatus())) {
+            return current;
+        }
+        String extracted = readLocalFile(current);
+        if (ResumeTextExtractor.parsed(extracted)) {
+            current.setTextContent(extracted);
+            current.setTextPreview(ResumeTextExtractor.preview(extracted));
+            current.setParseStatus("done");
+            current.setParseError(null);
+            current.setUpdateTime(new Date());
+            updateById(current);
+            return current;
+        }
+        current.setTextContent("");
+        current.setTextPreview(ResumeTextExtractor.UNPARSED_MESSAGE);
+        current.setParseStatus("failed");
+        current.setParseError("未能解析出正文");
+        current.setUpdateTime(new Date());
+        updateById(current);
+        log.info("简历未能解析出正文 userId={} file={}", userId, current.getFileName());
+        return current;
+    }
+
+    private String readLocalFile(CoResume resume) {
+        String fileUrl = StringUtils.trimToEmpty(resume.getFileUrl()).replace('\\', '/');
+        if (fileUrl.isEmpty() || fileUrl.startsWith("http://") || fileUrl.startsWith("https://")
+                || StringUtils.isBlank(uploadpath)) {
+            return "";
+        }
+        try {
+            Path root = Path.of(uploadpath).toAbsolutePath().normalize();
+            Path target = root.resolve(fileUrl).normalize();
+            if (!target.startsWith(root) || !Files.isRegularFile(target)) {
+                log.warn("简历文件不在上传目录 fileUrl={}", fileUrl);
+                return "";
+            }
+            return ResumeTextExtractor.extract(target, resume.getFileName());
+        } catch (Exception e) {
+            log.warn("读取本地简历失败 fileUrl={}", fileUrl, e);
+            return "";
+        }
     }
 
     public void clearCurrent(String userId) {

@@ -1,5 +1,6 @@
 package org.jeecg.modules.blog.service;
 
+import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -8,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.util.IdGeneratorUtil;
+import org.jeecg.common.util.RedisUtil;
 import org.jeecg.modules.blog.entity.CoBlogArticle;
 import org.jeecg.modules.blog.entity.CoBlogCategory;
 import org.jeecg.modules.blog.entity.CoBlogFavorite;
@@ -39,11 +41,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.jeecg.common.constant.RedisConstant.ARTICLE_DETAIL;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class BlogAppService {
 
+    private final RedisUtil redisUtil;
     private final BlogSettingService settingService;
     private final CoBlogCategoryService categoryService;
     private final CoBlogArticleService articleService;
@@ -105,6 +110,12 @@ public class BlogAppService {
 
     @Transactional(rollbackFor = Exception.class)
     public BlogArticleDetailVo detail(String id, String authorization) {
+        String key = ARTICLE_DETAIL + id;
+        // 缓存文章详情
+        Object cached = redisUtil.get(key);
+        if (cached != null) {
+            return JSONUtil.toBean(cached.toString(), BlogArticleDetailVo.class);
+        }
         settingService.assertEnabled();
         CoBlogArticle article = articleService.getById(id);
         if (article == null || article.getStatus() == null || article.getStatus() != 1) {
@@ -118,6 +129,11 @@ public class BlogAppService {
             articleMapper.incView(article.getId());
         }
         article = articleService.getById(id);
+        if (article==null) {
+            // 文章不存在，缓存空字符串
+            redisUtil.set(key, "", 10);
+            throw new JeecgBootException("文章不存在");
+        }
         boolean member = isActiveMember(user);
         boolean gateOn = isMemberGateOn();
         boolean vipOnly = article.getVipOnly() != null && article.getVipOnly() == 1;
@@ -154,6 +170,8 @@ public class BlogAppService {
                     .eq(CoBlogFavorite::getUserId, user.getId())
                     .count() > 0);
         }
+        // 更新redis
+        redisUtil.set(key, JSONUtil.toJsonStr(vo));
         log.info("专栏详情 id={} user={} locked={} awarded={}", id, user == null ? 0 : user.getId(), locked, awarded);
         return vo;
     }

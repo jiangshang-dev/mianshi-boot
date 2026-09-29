@@ -14,12 +14,16 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /**
- * 从已上传的简历文件中抽出纯文本，供模拟面试注入。
+ * 从已上传的简历文件中抽出纯文本，供模拟面试和 AI 辅助面试注入。
  */
 @Slf4j
 public final class ResumeTextExtractor {
+
+    public static final String UNPARSED_MESSAGE = "没有解析出简历正文。请上传可选中文字的 PDF 或 Word，扫描件暂不支持。";
 
     private static final int MAX_LEN = 20000;
     private static final int PREVIEW_LEN = 2000;
@@ -32,23 +36,25 @@ public final class ResumeTextExtractor {
             return "";
         }
         String name = StringUtils.defaultString(file.getOriginalFilename()).toLowerCase();
-        try {
-            if (name.endsWith(".txt") || name.endsWith(".md")) {
-                return clip(new String(file.getBytes(), StandardCharsets.UTF_8));
-            }
-            if (name.endsWith(".pdf")) {
-                return clip(extractPdf(file));
-            }
-            if (name.endsWith(".docx")) {
-                return clip(extractDocx(file));
-            }
-            if (name.endsWith(".doc")) {
-                return clip(extractDoc(file));
-            }
-        } catch (Exception e) {
-            log.warn("简历正文解析失败 file={} msg={}", name, e.getMessage());
+        try (InputStream in = file.getInputStream()) {
+            return extract(in, name);
+        } catch (Throwable e) {
+            log.warn("简历正文解析失败 file={}", name, e);
+            return "";
         }
-        return "";
+    }
+
+    public static String extract(Path file, String fileName) {
+        if (file == null || !Files.isRegularFile(file)) {
+            return "";
+        }
+        String name = StringUtils.defaultIfBlank(fileName, file.getFileName().toString()).toLowerCase();
+        try (InputStream in = Files.newInputStream(file)) {
+            return extract(in, name);
+        } catch (Throwable e) {
+            log.warn("简历正文解析失败 file={}", name, e);
+            return "";
+        }
     }
 
     public static String preview(String text) {
@@ -60,19 +66,43 @@ public final class ResumeTextExtractor {
     }
 
     public static boolean parsed(String text) {
-        return StringUtils.isNotBlank(text) && text.length() >= 20 && !text.contains("服务端将解析");
+        String normalized = StringUtils.trimToEmpty(text);
+        return normalized.length() >= 20 && !placeholder(normalized);
     }
 
-    private static String extractPdf(MultipartFile file) throws Exception {
+    public static boolean placeholder(String text) {
+        String normalized = StringUtils.defaultString(text);
+        return normalized.contains("服务端将解析")
+                || normalized.contains("未能抽出正文")
+                || normalized.contains("没有解析出简历正文")
+                || normalized.contains("未能解析出正文")
+                || normalized.contains("扫描件");
+    }
+
+    private static String extract(InputStream in, String name) throws Exception {
+        if (name.endsWith(".txt") || name.endsWith(".md")) {
+            return clip(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
+        if (name.endsWith(".pdf")) {
+            return clip(extractPdf(in));
+        }
+        if (name.endsWith(".docx")) {
+            return clip(extractDocx(in));
+        }
+        if (name.endsWith(".doc")) {
+            return clip(extractDoc(in));
+        }
+        return "";
+    }
+
+    private static String extractPdf(InputStream in) throws Exception {
         Tika tika = new Tika();
         tika.setMaxStringLength(MAX_LEN);
-        try (InputStream in = file.getInputStream()) {
-            return StringUtils.defaultString(tika.parseToString(in));
-        }
+        return StringUtils.defaultString(tika.parseToString(in));
     }
 
-    private static String extractDocx(MultipartFile file) throws Exception {
-        try (InputStream in = file.getInputStream(); XWPFDocument doc = new XWPFDocument(in)) {
+    private static String extractDocx(InputStream in) throws Exception {
+        try (XWPFDocument doc = new XWPFDocument(in)) {
             StringBuilder sb = new StringBuilder();
             for (XWPFParagraph paragraph : doc.getParagraphs()) {
                 if (StringUtils.isNotBlank(paragraph.getText())) {
@@ -93,9 +123,8 @@ public final class ResumeTextExtractor {
         }
     }
 
-    private static String extractDoc(MultipartFile file) throws Exception {
-        try (InputStream in = file.getInputStream();
-             HWPFDocument document = new HWPFDocument(in);
+    private static String extractDoc(InputStream in) throws Exception {
+        try (HWPFDocument document = new HWPFDocument(in);
              WordExtractor extractor = new WordExtractor(document)) {
             return StringUtils.defaultString(extractor.getText());
         }

@@ -9,6 +9,7 @@ import io.agentscope.core.model.OpenAIChatModel;
 import io.agentscope.core.state.AgentStateStore;
 import io.agentscope.core.tool.Toolkit;
 import io.agentscope.harness.agent.HarnessAgent;
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -113,6 +114,20 @@ public class AiListenAnswerService {
         }
     }
 
+    /** 会员次数原来是不限。和模拟面试一样改成每天有上限，已经改成正数的不覆盖。 */
+    @PostConstruct
+    public void capListenMemberQuota() {
+        try {
+            int rows = jdbcTemplate.update(
+                    "update co_ai_quota_rule set member_quota = 100 where scene = 'listen_ai' and member_quota < 0");
+            if (rows > 0) {
+                log.info("AI辅助面试会员次数已改为每天 100 次");
+            }
+        } catch (Exception e) {
+            log.warn("更新 AI辅助面试会员次数失败: {}", e.getMessage());
+        }
+    }
+
     public Result<CoAiChatSession> openSession(AiListenSessionRequest request, HttpServletRequest httpRequest) {
         if (request == null || StringUtils.isBlank(request.getUserId())) {
             return Result.error("请先登录后再使用 AI 辅助面试");
@@ -198,9 +213,31 @@ public class AiListenAnswerService {
             return userGuardService.error(session.getId(), hint);
         }
 
-        fillTurnResume(request);
+        StoredResume stored = loadStoredResume(request.getUserId());
+        request.setResumePreview(stored.body);
+        if (!question.startsWith("不要回答这道题") && aboutOwnExperience(question) && !resumeUsable(stored.body)) {
+            String answer = stored.uploaded
+                    ? "简历已上传，但没有解析出正文。请到「我的」重新上传可选中文字的 PDF 或 Word，扫描件暂不支持。"
+                    : "还没有可用的简历正文，不能按你的项目回答。请先到「我的」上传一份简历。";
+            saveMessage(session.getId(), "user", question, ip, device);
+            saveMessage(session.getId(), "assistant", answer, ip, device);
+            saveTurn(request, session, answer, null, 0, "ok", 0);
+            touchSession(session, ip, device);
+            return streamPlain(session.getId(), answer);
+        }
+        if (!question.startsWith("不要回答这道题")) {
+            AiQuotaFacade facade = quotaFacade.getIfAvailable();
+            if (facade != null) {
+                String quotaErr = facade.consume(request.getUserId(), AiQuotaFacade.SCENE_LISTEN_AI);
+                if (quotaErr != null) {
+                    saveTurn(request, session, quotaErr, null, 0, "quota", 0);
+                    return Flux.just(errorChunk(session.getId(), quotaErr));
+                }
+            }
+        }
         boolean forceLlm = Boolean.TRUE.equals(request.getForceLlm());
-        AiListenMatchVo bank = forceLlm ? new AiListenMatchVo() : findBank(question);
+        boolean ownExperience = aboutOwnExperience(question);
+        AiListenMatchVo bank = forceLlm || ownExperience ? new AiListenMatchVo() : findBank(question);
         long started = System.currentTimeMillis();
         if (!forceLlm && bank.isHit()) {
             String answer = StringUtils.defaultIfBlank(bank.getInterviewAnswer(), bank.getContent());
@@ -212,15 +249,6 @@ public class AiListenAnswerService {
             return streamPlain(session.getId(), answer);
         }
 
-        AiQuotaFacade facade = quotaFacade.getIfAvailable();
-        if (facade != null) {
-            String quotaErr = facade.consume(request.getUserId(), AiQuotaFacade.SCENE_LISTEN_AI);
-            if (quotaErr != null) {
-                saveTurn(request, session, quotaErr, null, bank.getScore(), "quota",
-                        (int) (System.currentTimeMillis() - started));
-                return Flux.just(errorChunk(session.getId(), quotaErr));
-            }
-        }
         saveMessage(session.getId(), "user", question, ip, device);
         touchSession(session, ip, device);
         return streamLlm(request, session, question, bank, ip, device, started);
@@ -229,26 +257,32 @@ public class AiListenAnswerService {
     private Flux<AiChatChunk> streamLlm(AiListenTurnRequest request, CoAiChatSession session, String question,
                                         AiListenMatchVo bank, String ip, String device, long started) {
         String sys = promptLoader.load(properties.getListenSysPrompt());
-        Msg userMsg = Msg.builder().role(MsgRole.USER).textContent(buildUserPrompt(request, question, bank)).build();
+        boolean ownExperience = aboutOwnExperience(question);
+        Msg userMsg = Msg.builder().role(MsgRole.USER).textContent(buildUserPrompt(request, question, bank, ownExperience)).build();
         String sessionId = session.getId();
         long createdAt = System.currentTimeMillis();
         StringBuilder acc = new StringBuilder();
         StringBuilder preview = new StringBuilder();
-        HarnessAgent agent = buildHarness(sys);
+        StringBuilder held = new StringBuilder();
+        AtomicBoolean released = new AtomicBoolean(false);
+        AtomicBoolean dropped = new AtomicBoolean(false);
+        HarnessAgent agent = buildHarness(sys, 0.3);
         RuntimeContext runtimeContext = RuntimeContext.builder().sessionId(sessionId).userId(request.getUserId()).build();
         AtomicBoolean hadThink = new AtomicBoolean(false);
         AtomicBoolean thinkClosed = new AtomicBoolean(false);
         Flux<AiChatChunk> deltas = agent.streamEvents(userMsg, runtimeContext)
                 .subscribeOn(Schedulers.boundedElastic())
-                .concatMap(event -> Flux.fromIterable(
-                        AgentEventMapper.map(event, sessionId, createdAt, acc, preview, hadThink, thinkClosed)));
+                .concatMap(event -> {
+                    List<AiChatChunk> mapped = AgentEventMapper.map(event, sessionId, createdAt, acc, preview, hadThink, thinkClosed);
+                    return Flux.fromIterable(keepSpoken(mapped, sessionId, createdAt, acc, held, released, dropped));
+                });
         return Flux.concat(Flux.just(AiChatChunk.thinkStart(sessionId, createdAt)), deltas)
                 .concatWith(Mono.fromSupplier(() -> {
-                    String markdown = acc.toString().trim();
+                    String markdown = spokenAnswer(acc.toString(), dropped.get());
                     saveMessage(sessionId, "assistant", markdown, ip, device);
                     saveTurn(request, session, markdown, null, bank.getScore(), "ok",
                             (int) (System.currentTimeMillis() - started));
-                    return AiChatChunk.done(sessionId, markdown, preview.toString().trim(), createdAt);
+                    return AiChatChunk.done(sessionId, markdown, "", createdAt);
                 }))
                 .timeout(Duration.ofSeconds(Math.max(30, properties.getTimeoutSeconds())))
                 .onErrorResume(e -> {
@@ -261,15 +295,18 @@ public class AiListenAnswerService {
                 });
     }
 
-    private String buildUserPrompt(AiListenTurnRequest request, String question, AiListenMatchVo bank) {
+    private String buildUserPrompt(AiListenTurnRequest request, String question, AiListenMatchVo bank,
+                                   boolean ownExperience) {
         StringBuilder sb = new StringBuilder();
-        sb.append("【面试官原话】\n").append(question);
+        boolean followList = question.startsWith("不要回答这道题");
+        sb.append(followList ? "任务：\n" : "面试官问：\n").append(question);
         String resume = StringUtils.trimToEmpty(request.getResumePreview());
+        boolean usable = resumeUsable(resume);
         if (resume.length() > 4000) {
             resume = resume.substring(0, 4000) + "…";
         }
-        sb.append("\n【简历摘要】\n").append(StringUtils.defaultIfBlank(resume, "无"));
-        if (bank.getScore() >= WEAK_SCORE && bank.getScore() < HIT_SCORE
+        sb.append("\n\n简历正文：\n").append(usable ? resume : "无");
+        if (!ownExperience && !followList && bank.getScore() >= WEAK_SCORE && bank.getScore() < HIT_SCORE
                 && StringUtils.isNotBlank(bank.getQuestionId())) {
             IQuestionContextProvider provider = questionContextProvider.getIfAvailable();
             if (provider != null) {
@@ -279,7 +316,7 @@ public class AiListenAnswerService {
                     if (hint.length() > 500) {
                         hint = hint.substring(0, 500) + "…";
                     }
-                    sb.append("\n【题库参考，不要整段照抄】\n").append(hint);
+                    sb.append("\n\n技术事实参考，不是候选人的经历：\n").append(hint);
                 }
             }
         }
@@ -288,17 +325,23 @@ public class AiListenAnswerService {
                 .eq(CoListenTurn::getStatus, "ok")
                 .orderByDesc(CoListenTurn::getSeq)
                 .last("LIMIT 3"));
-        if (!recent.isEmpty()) {
-            sb.append("\n【本场面试官已经问过】");
+        if (!recent.isEmpty() && !followList) {
+            sb.append("\n\n本场已经问过：");
             for (int i = recent.size() - 1; i >= 0; i--) {
                 sb.append("\n- ").append(StringUtils.abbreviate(recent.get(i).getQuestionText(), 80));
             }
         }
-        sb.append("\n\n请只写出候选人可以照着说的回答。");
+        if (followList) {
+            sb.append("\n\n只输出追问和知识点。");
+        } else if (ownExperience) {
+            sb.append("\n\n只根据上面的简历正文说项目和职责。简历里没有的不要编。");
+        } else {
+            sb.append("\n\n直接回答这道题。举例时的项目必须写在简历正文里。");
+        }
         return sb.toString();
     }
 
-    private HarnessAgent buildHarness(String sysPrompt) {
+    private HarnessAgent buildHarness(String sysPrompt, double temperature) {
         AgentScopeProperties.Llm llm = properties.getLlm();
         OpenAIChatModel model = OpenAIChatModel.builder()
                 .apiKey(llm.getApiKey())
@@ -306,7 +349,7 @@ public class AiListenAnswerService {
                 .modelName(llm.getModelName())
                 .stream(true)
                 .generateOptions(GenerateOptions.builder()
-                        .temperature(0.4)
+                        .temperature(temperature)
                         .maxTokens(800)
                         .build())
                 .build();
@@ -462,42 +505,46 @@ public class AiListenAnswerService {
     }
 
     private void fillResume(AiListenSessionRequest request) {
-        if (StringUtils.isNotBlank(request.getResumePreview()) && request.getResumePreview().length() >= 40) {
-            return;
+        StoredResume stored = loadStoredResume(request.getUserId());
+        request.setResumePreview(stored.body);
+        if (StringUtils.isNotBlank(stored.id)) {
+            request.setResumeId(stored.id);
         }
-        IResumeContextProvider provider = resumeContextProvider.getIfAvailable();
-        if (provider == null) {
-            return;
-        }
-        IResumeContextProvider.ResumeContext ctx = provider.findCurrent(request.getUserId());
-        if (ctx == null) {
-            return;
-        }
-        request.setResumeId(ctx.id());
-        if (StringUtils.isBlank(request.getResumeFileName())) {
-            request.setResumeFileName(ctx.fileName());
-        }
-        String body = StringUtils.isNotBlank(ctx.textContent()) ? ctx.textContent() : ctx.textPreview();
-        if (StringUtils.isNotBlank(body)) {
-            request.setResumePreview(body);
+        if (StringUtils.isNotBlank(stored.fileName)) {
+            request.setResumeFileName(stored.fileName);
         }
     }
 
-    private void fillTurnResume(AiListenTurnRequest request) {
-        if (StringUtils.isNotBlank(request.getResumePreview()) && request.getResumePreview().length() >= 40) {
-            return;
-        }
+    /** 只读 co_resume 里已解析的正文，忽略前端传来的简历参数。 */
+    private StoredResume loadStoredResume(String userId) {
         IResumeContextProvider provider = resumeContextProvider.getIfAvailable();
-        if (provider == null) {
-            return;
+        if (provider == null || StringUtils.isBlank(userId)) {
+            return StoredResume.empty();
         }
-        IResumeContextProvider.ResumeContext ctx = provider.findCurrent(request.getUserId());
+        IResumeContextProvider.ResumeContext ctx = provider.findCurrent(userId);
         if (ctx == null) {
-            return;
+            return StoredResume.empty();
         }
-        String body = StringUtils.isNotBlank(ctx.textContent()) ? ctx.textContent() : ctx.textPreview();
-        if (StringUtils.isNotBlank(body)) {
-            request.setResumePreview(body);
+        String body = resumeUsable(ctx.textContent()) ? ctx.textContent().trim() : "";
+        boolean uploaded = StringUtils.isNotBlank(ctx.fileName()) || StringUtils.isNotBlank(ctx.id());
+        return new StoredResume(body, uploaded, ctx.id(), ctx.fileName());
+    }
+
+    private static final class StoredResume {
+        private final String body;
+        private final boolean uploaded;
+        private final String id;
+        private final String fileName;
+
+        private StoredResume(String body, boolean uploaded, String id, String fileName) {
+            this.body = body;
+            this.uploaded = uploaded;
+            this.id = id;
+            this.fileName = fileName;
+        }
+
+        private static StoredResume empty() {
+            return new StoredResume("", false, "", "");
         }
     }
 
@@ -548,6 +595,121 @@ public class AiListenAnswerService {
 
     private static AiChatChunk errorChunk(String sessionId, String message) {
         return AiChatChunk.error(sessionId, message, message, "", System.currentTimeMillis());
+    }
+
+    private static List<AiChatChunk> keepSpoken(List<AiChatChunk> mapped, String sessionId, long createdAt,
+                                                StringBuilder acc, StringBuilder held, AtomicBoolean released,
+                                                AtomicBoolean dropped) {
+        List<AiChatChunk> out = new ArrayList<>();
+        for (AiChatChunk chunk : mapped) {
+            if (!"delta".equals(chunk.getType())) {
+                out.add(chunk);
+                continue;
+            }
+            if (dropped.get()) {
+                continue;
+            }
+            String full = acc.toString();
+            if (leaksPrompt(full)) {
+                dropped.set(true);
+                acc.setLength(0);
+                held.setLength(0);
+                continue;
+            }
+            if (released.get()) {
+                out.add(chunk);
+                continue;
+            }
+            held.append(StringUtils.defaultString(chunk.getDelta()));
+            if (leaksPrompt(held.toString())) {
+                dropped.set(true);
+                acc.setLength(0);
+                held.setLength(0);
+                continue;
+            }
+            if (held.length() < 12) {
+                continue;
+            }
+            if (startsLikePrompt(held.toString()) && held.length() < 80) {
+                continue;
+            }
+            if (startsLikePrompt(held.toString()) && leaksPrompt(held.toString())) {
+                dropped.set(true);
+                acc.setLength(0);
+                held.setLength(0);
+                continue;
+            }
+            released.set(true);
+            String spoken = held.toString();
+            out.add(AiChatChunk.delta(sessionId, spoken, spoken, "", createdAt));
+        }
+        return out;
+    }
+
+    static String spokenAnswer(String raw, boolean dropped) {
+        String text = StringUtils.trimToEmpty(raw);
+        if (dropped || leaksPrompt(text) || text.isEmpty()) {
+            return "请再说一遍这道题，我按问题直接讲。";
+        }
+        return text;
+    }
+
+    static boolean leaksPrompt(String text) {
+        if (StringUtils.isBlank(text)) {
+            return false;
+        }
+        return text.contains("不扮演面试官")
+                || text.contains("经历约束")
+                || text.contains("简历摘要")
+                || text.contains("面试官原话")
+                || text.contains("码上 Offer")
+                || text.contains("不要复述")
+                || text.contains("系统提示")
+                || text.contains("<<<REPORT>>>");
+    }
+
+    static boolean startsLikePrompt(String text) {
+        String trimmed = StringUtils.stripStart(StringUtils.defaultString(text), " \n\t");
+        return trimmed.startsWith("你在")
+                || trimmed.startsWith("【")
+                || trimmed.startsWith("输出要求")
+                || trimmed.startsWith("经历约束")
+                || trimmed.startsWith("系统")
+                || trimmed.startsWith("输入只有");
+    }
+
+    /** 问的是候选人本人的项目、职责或工作内容，不能用题库里的别人经历来答。 */
+    static boolean aboutOwnExperience(String question) {
+        String text = StringUtils.trimToEmpty(question).replaceAll("\\s+", "");
+        if (text.isEmpty()) {
+            return false;
+        }
+        String[] cues = {
+                "做过哪些项目", "做过什么项目", "做过的项目", "哪些项目", "什么项目",
+                "项目经历", "项目经验", "负责什么", "负责哪些", "主要做什么", "主要负责",
+                "你的工作", "工作内容", "工作职责", "自我介绍", "介绍一下你", "介绍下你",
+                "介绍一下自己", "介绍下自己", "你做过", "你负责", "你参与", "参与过什么",
+                "简历", "这段经历", "上一家", "当前工作", "做过什么", "干过什么"
+        };
+        for (String cue : cues) {
+            if (text.contains(cue)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 上传提示、过短正文都不能当成简历项目来源。 */
+    static boolean resumeUsable(String preview) {
+        String text = StringUtils.trimToEmpty(preview);
+        if (text.length() < 40 || "无".equals(text)) {
+            return false;
+        }
+        return !text.contains("服务端将解析")
+                && !text.contains("没有解析出简历正文")
+                && !text.contains("未能抽出正文")
+                && !text.contains("未能解析出正文")
+                && !text.contains("扫描件");
     }
 
     static String keywordOf(String question) {

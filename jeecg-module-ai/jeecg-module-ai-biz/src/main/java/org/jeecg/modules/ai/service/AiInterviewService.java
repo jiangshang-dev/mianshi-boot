@@ -185,7 +185,7 @@ public class AiInterviewService {
                 });
     }
 
-    /** 模拟面试只使用账号下「我的」全局简历，请求没带正文时从 co_resume 补齐 */
+    /** 模拟面试按 co_resume 里已解析的正文出题。前端占位文案不会当成简历。 */
     private void fillGlobalResume(AiInterviewRequest request) {
         IResumeContextProvider provider = resumeContextProvider.getIfAvailable();
         if (provider == null) {
@@ -195,22 +195,23 @@ public class AiInterviewService {
         if (StringUtils.isBlank(userId) || "anonymous".equals(userId)) {
             return;
         }
-        String preview = request.getResumePreview();
-        boolean weak = StringUtils.isBlank(preview) || preview.contains("服务端将解析") || preview.length() < 40;
-        if (!weak) {
-            return;
-        }
         IResumeContextProvider.ResumeContext ctx = provider.findCurrent(userId);
-        if (ctx == null) {
-            return;
+        if (ctx != null) {
+            request.setResumeId(ctx.id());
+            if (StringUtils.isNotBlank(ctx.fileName())) {
+                request.setResumeFileName(ctx.fileName());
+            }
+            String body = StringUtils.trimToEmpty(ctx.textContent());
+            if (body.length() >= 40 && !body.contains("服务端将解析") && !body.contains("没有解析出简历正文")
+                    && !body.contains("扫描件")) {
+                request.setResumePreview(body);
+                return;
+            }
         }
-        request.setResumeId(ctx.id());
-        if (StringUtils.isBlank(request.getResumeFileName())) {
-            request.setResumeFileName(ctx.fileName());
-        }
-        String body = StringUtils.isNotBlank(ctx.textContent()) ? ctx.textContent() : ctx.textPreview();
-        if (StringUtils.isNotBlank(body)) {
-            request.setResumePreview(body);
+        String preview = StringUtils.defaultString(request.getResumePreview());
+        if (preview.contains("服务端将解析") || preview.contains("没有解析出简历正文") || preview.contains("扫描件")
+                || preview.length() < 40) {
+            request.setResumePreview("");
         }
     }
 
@@ -388,12 +389,19 @@ public class AiInterviewService {
             }
             sb.append("然后请候选人做约 1 分钟自我介绍。不要一次抛多道题。");
         } else if ("finish".equals(action)) {
-            sb.append("\n\n请结束本场模拟面试，口头收束，并在末尾输出报告块。");
+            sb.append("\n\n请结束本场模拟面试。先用两三句口头收束，然后必须在全文最后单独输出综合评分，格式严格如下，不要省略标记：");
+            sb.append("\n<<<REPORT>>>");
+            sb.append("\n{\"score\":78,\"accuracy\":80,\"depth\":72,\"expression\":76,\"advantages\":[\"短句\"],\"problems\":[\"短句\"],\"suggestions\":[\"短句\"]}");
+            sb.append("\n<<<END>>>");
+            sb.append("\nscore、accuracy、depth、expression 都是 0 到 100 的整数。综合评分要对照候选人的回答，以及简历里真实写过的项目。advantages、problems、suggestions 各 2 到 4 条短句。");
             if (StringUtils.isNotBlank(request.getMessage())) {
                 sb.append("\n候选人最后补充：").append(request.getMessage());
             }
         } else {
-            sb.append("\n\n候选人刚才的回答如下，请按面试官身份简短点评，必要时追问，否则进入下一题。不要一次抛多道题。");
+            sb.append("\n\n候选人刚才的回答如下，请按面试官身份简短点评，必要时追问一层，否则进入下一题。不要一次抛多道题。");
+            if ("已解析正文".equals(resumeStatus)) {
+                sb.append("下一题要落到简历正文里的项目或技术点，不要问简历里没有的经历。");
+            }
             sb.append("\n\n候选人：").append(StringUtils.defaultString(request.getMessage()));
         }
         return sb.toString();

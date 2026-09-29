@@ -35,5 +35,10 @@ WHERE NOT EXISTS (SELECT 1 FROM `co_app_setting` WHERE `setting_key` = 'listen_a
 
 INSERT INTO `co_ai_quota_rule`
 (`id`, `create_by`, `create_time`, `scene`, `period_type`, `free_quota`, `member_quota`, `status`)
-SELECT 'aqr_listen', 'admin', NOW(), 'listen_ai', 'day', 20, -1, 1 FROM DUAL
+SELECT 'aqr_listen', 'admin', NOW(), 'listen_ai', 'day', 20, 100, 1 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM `co_ai_quota_rule` WHERE `scene` = 'listen_ai');
+
+-- 会员原来不限次数。和模拟面试一样改成每天有上限，已单独改过正数的不覆盖。
+UPDATE `co_ai_quota_rule`
+SET `member_quota` = 100
+WHERE `scene` = 'listen_ai' AND `member_quota` < 0;
