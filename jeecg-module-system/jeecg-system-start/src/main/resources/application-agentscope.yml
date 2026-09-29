@@ -5,7 +5,7 @@ agentscope:
     llm:
       base-url: ${LLM_BASE_URL:https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1}
       model-name: ${LLM_MODEL_NAME:qwen3.8-max}
-      api-key: ${LLM_API_KEY:sk-sp-H.XMLRH.Y6F9.MEUCIEAtQ0KSpVo5OwewjAnhy2YIESrnbBxmDXpZ9sxlN5MHAiEAzVX9zCHyiRgSn8KbOL7zlwrolV6MdsYmcEbazO3FS1U}
+      api-key: ${LLM_API_KEY:sk-sp-H.XMLRH.9omh.MEQCICIIgr6bp6SM9ccg5_cKxCJZCr7luiA4snOKuF4TIC1UAiBLVkmtJgFjOgVPtTsihCGyQVUNj-QJTV6crhkSdygrVw}
       stream: true
       temperature: 0.7
       max-tokens: 2048
@@ -22,7 +22,7 @@ agentscope:
 mianshi:
   collect:
     llm-base-url: ${LLM_BASE_URL:https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1}
-    llm-api-key: ${LLM_API_KEY:sk-sp-H.XMLRH.Y6F9.MEUCIEAtQ0KSpVo5OwewjAnhy2YIESrnbBxmDXpZ9sxlN5MHAiEAzVX9zCHyiRgSn8KbOL7zlwrolV6MdsYmcEbazO3FS1U}
+    llm-api-key: ${LLM_API_KEY:sk-sp-H.XMLRH.9omh.MEQCICIIgr6bp6SM9ccg5_cKxCJZCr7luiA4snOKuF4TIC1UAiBLVkmtJgFjOgVPtTsihCGyQVUNj-QJTV6crhkSdygrVw}
     small-model: ${LLM_SMALL_MODEL:qwen-turbo}
     strong-model: ${LLM_MODEL_NAME:qwen3.8-max}
     llm-timeout-ms: 90000

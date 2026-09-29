@@ -42,3 +42,27 @@ WHERE NOT EXISTS (SELECT 1 FROM `co_ai_quota_rule` WHERE `scene` = 'listen_ai');
 UPDATE `co_ai_quota_rule`
 SET `member_quota` = 100
 WHERE `scene` = 'listen_ai' AND `member_quota` < 0;
+
+-- 面试官原声。只存聆听阶段的 PCM 转成的 mp3，不含候选人自己的回答。
+-- 请自行执行。服务不会在启动时改表。下面语句可以重复执行。
+SET @listen_audio_url_exists = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'co_listen_turn' AND COLUMN_NAME = 'audio_url'
+);
+SET @listen_audio_url_sql = IF(@listen_audio_url_exists = 0,
+  'ALTER TABLE `co_listen_turn` ADD COLUMN `audio_url` varchar(512) DEFAULT NULL COMMENT ''面试官原声 mp3''',
+  'SELECT 1');
+PREPARE listen_audio_url_stmt FROM @listen_audio_url_sql;
+EXECUTE listen_audio_url_stmt;
+DEALLOCATE PREPARE listen_audio_url_stmt;
+
+SET @listen_audio_ms_exists = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'co_listen_turn' AND COLUMN_NAME = 'audio_ms'
+);
+SET @listen_audio_ms_sql = IF(@listen_audio_ms_exists = 0,
+  'ALTER TABLE `co_listen_turn` ADD COLUMN `audio_ms` int DEFAULT NULL COMMENT ''原声时长毫秒''',
+  'SELECT 1');
+PREPARE listen_audio_ms_stmt FROM @listen_audio_ms_sql;
+EXECUTE listen_audio_ms_stmt;
+DEALLOCATE PREPARE listen_audio_ms_stmt;

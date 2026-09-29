@@ -5,6 +5,7 @@ import com.aliyun.oss.OSSClient;
 import com.aliyun.oss.common.auth.DefaultCredentialProvider;
 import com.aliyun.oss.model.CannedAccessControlList;
 import com.aliyun.oss.model.OSSObject;
+import com.aliyun.oss.model.ObjectMetadata;
 import com.aliyun.oss.model.PutObjectResult;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.fileupload.FileItemStream;
@@ -347,6 +348,29 @@ public class OssBootUtil {
         ossClient.setBucketAcl(bucketName, CannedAccessControlList.PublicRead);
         if (result != null) {
             log.info("------OSS文件上传成功------" + fileUrl);
+        }
+        return filePath;
+    }
+
+    /**
+     * 上传并指定 Content-Type。辅助面试原声使用 audio/mpeg，方便后台直接播放。
+     */
+    public static String upload(InputStream stream, String relativePath, String contentType) {
+        String filePath;
+        initOss(endPoint, accessKeyId, accessKeySecret);
+        if (oConvertUtils.isNotEmpty(staticDomain) && staticDomain.toLowerCase().startsWith(CommonConstant.STR_HTTP)) {
+            filePath = staticDomain + SymbolConstant.SINGLE_SLASH + relativePath;
+        } else {
+            filePath = "https://" + bucketName + "." + endPoint + SymbolConstant.SINGLE_SLASH + relativePath;
+        }
+        ObjectMetadata meta = new ObjectMetadata();
+        if (oConvertUtils.isNotEmpty(contentType)) {
+            meta.setContentType(contentType);
+        }
+        PutObjectResult result = ossClient.putObject(bucketName, relativePath, stream, meta);
+        ossClient.setBucketAcl(bucketName, CannedAccessControlList.PublicRead);
+        if (result != null) {
+            log.info("------OSS文件上传成功------" + relativePath);
         }
         return filePath;
     }

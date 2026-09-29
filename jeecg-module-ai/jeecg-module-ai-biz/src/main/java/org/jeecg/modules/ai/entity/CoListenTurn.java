@@ -39,4 +39,8 @@ public class CoListenTurn implements Serializable {
     private Integer latencyMs;
     /** ok / rejected / quota / error */
     private String status;
+    /** 面试官原声 mp3，候选人回答时不录音 */
+    private String audioUrl;
+    /** 原声时长，毫秒 */
+    private Integer audioMs;
 }

@@ -195,7 +195,9 @@ public class AiListenAnswerService {
                 || !request.getUserId().equals(session.getUserId())) {
             return Flux.just(errorChunk(null, "辅助面试会话不存在"));
         }
+        // 获取用户IP
         String ip = ClientDeviceUtil.ip(httpRequest);
+        // 获取用户设备信息
         String device = ClientDeviceUtil.device(httpRequest, request.getUserDevice());
         if (!userGuardService.isEnabled(request.getUserId())) {
             return userGuardService.error(session.getId(), userGuardService.disabledMessage());
@@ -204,8 +206,10 @@ public class AiListenAnswerService {
         if (cached != null && "ok".equals(cached.getStatus()) && StringUtils.isNotBlank(cached.getAnswerText())) {
             return streamPlain(session.getId(), cached.getAnswerText());
         }
+        // 阿里云内容审核
         ModerationResult moderate = moderationService.moderate(question);
         if (moderate.isReject()) {
+            // 违规
             String hint = userGuardService.onRejected(request.getUserId(), "与面试问题无关，请换个问题");
             saveTurn(request, session, "", null, 0, "rejected", 0);
             saveMessage(session.getId(), "user", question, ip, device);
@@ -256,9 +260,11 @@ public class AiListenAnswerService {
 
     private Flux<AiChatChunk> streamLlm(AiListenTurnRequest request, CoAiChatSession session, String question,
                                         AiListenMatchVo bank, String ip, String device, long started) {
+        // 系统提示词
         String sys = promptLoader.load(properties.getListenSysPrompt());
         boolean ownExperience = aboutOwnExperience(question);
         Msg userMsg = Msg.builder().role(MsgRole.USER).textContent(buildUserPrompt(request, question, bank, ownExperience)).build();
+        // 用户会话ID
         String sessionId = session.getId();
         long createdAt = System.currentTimeMillis();
         StringBuilder acc = new StringBuilder();
@@ -266,7 +272,8 @@ public class AiListenAnswerService {
         StringBuilder held = new StringBuilder();
         AtomicBoolean released = new AtomicBoolean(false);
         AtomicBoolean dropped = new AtomicBoolean(false);
-        HarnessAgent agent = buildHarness(sys, 0.3);
+        // 调用AI模型
+        HarnessAgent agent = this.buildHarness(sys, 0.3);
         RuntimeContext runtimeContext = RuntimeContext.builder().sessionId(sessionId).userId(request.getUserId()).build();
         AtomicBoolean hadThink = new AtomicBoolean(false);
         AtomicBoolean thinkClosed = new AtomicBoolean(false);
@@ -454,9 +461,30 @@ public class AiListenAnswerService {
             } else {
                 turnMapper.updateById(row);
             }
+            titleSession(session, request);
             remember(request.getTurnId());
         } catch (Exception e) {
             log.warn("保存辅助面试回合失败 sessionId={}", session.getId(), e);
+        }
+    }
+
+    private void titleSession(CoAiChatSession session, AiListenTurnRequest request) {
+        if (session == null || request == null || request.getSeq() == null || request.getSeq() > 1) {
+            return;
+        }
+        if (StringUtils.isNotBlank(session.getQuestionTitle()) && !"AI辅助面试".equals(session.getQuestionTitle())) {
+            return;
+        }
+        String title = StringUtils.abbreviate(StringUtils.defaultString(request.getQuestionText()).trim(), 40);
+        if (StringUtils.isBlank(title)) {
+            return;
+        }
+        try {
+            session.setQuestionTitle(title);
+            session.setUpdateTime(new Date());
+            sessionMapper.updateById(session);
+        } catch (Exception e) {
+            log.debug("更新辅助面试标题失败: {}", e.getMessage());
         }
     }
 
