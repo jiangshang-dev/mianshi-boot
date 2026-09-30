@@ -11,6 +11,6 @@ alipay:
   gateway: ${ALIPAY_GATEWAY:https://openapi.alipay.com/gateway.do}
   notify-url: ${ALIPAY_NOTIFY_URL:https://www.mianshi-offer.cn/jeecg-boot/api/member/alipay/notify}
   return-url: ${ALIPAY_RETURN_URL:http://localhost:5173/member/pay}
-  charset: UTF-8
+  charset: utf-8
   sign-type: RSA2
   format: json

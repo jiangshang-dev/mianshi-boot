@@ -38,7 +38,6 @@ public class MemberAppController {
     private final MemberAppService memberAppService;
 
     @AutoLog(value = "App当前会员状态与 AI 额度")
-
     @Operation(summary = "当前会员状态与 AI 额度")
     @GetMapping("/me")
     public Result<MemberMeVO> me(@RequestHeader("Authorization") String authorization) {
@@ -46,7 +45,6 @@ public class MemberAppController {
     }
 
     @AutoLog(value = "App上架套餐")
-
     @Operation(summary = "上架套餐")
     @GetMapping("/plans")
     public Result<List<MemberPlanVO>> plans() {
@@ -54,7 +52,6 @@ public class MemberAppController {
     }
 
     @AutoLog(value = "App华为 IAP 验单发货")
-
     @Operation(summary = "华为 IAP 验单发货")
     @PostMapping("/iap/verify")
     public Result<MemberMeVO> verify(@RequestHeader("Authorization") String authorization,
@@ -64,7 +61,6 @@ public class MemberAppController {
     }
 
     @AutoLog(value = "App恢复购买")
-
     @Operation(summary = "恢复购买")
     @PostMapping("/iap/restore")
     public Result<MemberMeVO> restore(@RequestHeader("Authorization") String authorization,
@@ -76,7 +72,6 @@ public class MemberAppController {
     }
 
     @AutoLog(value = "App华为 IAP 关键事件通知")
-
     @Operation(summary = "华为 IAP 关键事件通知")
     @PostMapping("/iap/notify")
     public Result<String> notify(@RequestBody(required = false) Map<String, Object> body) {
