@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import cn.hutool.crypto.digest.DigestUtil;
 import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.modules.pay.config.AlipayProperties;
@@ -48,7 +49,10 @@ public class AlipayTradeClient {
         }
         try {
             ensureClient();
-            log.info("支付宝客户端已初始化 appId={}", properties.getAppId());
+            //update-begin---author:xiaobai ---date:2026-09-30 for：【支付】启动时打印商户私钥指纹，便于核对线上是否已换密钥-----------
+            log.info("支付宝客户端已初始化 appId={} merchantKeySha16={}",
+                    properties.getAppId(), merchantKeyFingerprint());
+            //update-end---author:xiaobai ---date:2026-09-30 for：【支付】启动时打印商户私钥指纹，便于核对线上是否已换密钥-----------
         } catch (Exception e) {
             log.warn("支付宝客户端初始化失败（可稍后配置密钥）: {}", e.getMessage());
         }
@@ -114,15 +118,12 @@ public class AlipayTradeClient {
             throw new JeecgBootException("未配置 alipay.notify-url，无法发起 App 支付");
         }
         try {
+            //update-begin---author:xiaobai ---date:2026-09-30 for：【支付】App支付只传必填参数，避免选填项触发商家订单参数异常-----------
             AlipayTradeAppPayModel model = new AlipayTradeAppPayModel();
             model.setOutTradeNo(outTradeNo);
             model.setTotalAmount(fenToYuan(amountFen));
-            model.setSubject(StringUtils.abbreviate(StringUtils.defaultIfBlank(subject, "码上Offer会员"), 128));
-            if (StringUtils.isNotBlank(body)) {
-                model.setBody(StringUtils.abbreviate(body, 128));
-            }
+            model.setSubject(StringUtils.abbreviate(StringUtils.defaultIfBlank(subject, "码上Offer会员"), 32));
             model.setProductCode("QUICK_MSECURITY_PAY");
-            model.setTimeoutExpress("30m");
 
             AlipayTradeAppPayRequest request = new AlipayTradeAppPayRequest();
             request.setBizModel(model);
@@ -131,8 +132,9 @@ public class AlipayTradeClient {
             if (response == null || StringUtils.isBlank(response.getBody())) {
                 throw new JeecgBootException("支付宝未返回订单串");
             }
-            log.info("支付宝 App 下单成功 outTradeNo={}", outTradeNo);
+            log.info("支付宝 App 下单成功 outTradeNo={} amount={} subject={}", outTradeNo, fenToYuan(amountFen), model.getSubject());
             return response.getBody();
+            //update-end---author:xiaobai ---date:2026-09-30 for：【支付】App支付只传必填参数，避免选填项触发商家订单参数异常-----------
         } catch (JeecgBootException e) {
             throw e;
         } catch (Exception e) {
@@ -241,6 +243,15 @@ public class AlipayTradeClient {
         } catch (Exception e) {
             throw new JeecgBootException("读取密钥失败: " + e.getMessage());
         }
+    }
+
+    private String merchantKeyFingerprint() {
+        String privateKey = stripPem(resolvePrivateKey());
+        if (StringUtils.isBlank(privateKey)) {
+            return "";
+        }
+        String sha = DigestUtil.sha256Hex(privateKey);
+        return sha.substring(0, Math.min(16, sha.length()));
     }
 
     private static String stripPem(String key) {
