@@ -2,9 +2,11 @@ package org.jeecg.modules.blog.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
+import org.jeecg.modules.resource.api.model.PanLinkView;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.util.Date;
+import java.util.List;
 
 @Data
 public class BlogArticleDetailVo {
@@ -21,6 +23,13 @@ public class BlogArticleDetailVo {
     private String rejectReason;
     private boolean vipOnly;
     private boolean vipLocked;
+    /** FREE/PLATFORM_VIP/SPACE_VIP/PAID */
+    private String accessType;
+    private int payPoints;
+    /** 付费内容未解锁 */
+    private boolean payLocked;
+    /** 当前用户是否已解锁付费内容 */
+    private boolean unlocked;
     private boolean liked;
     private boolean favored;
     private int viewCount;
@@ -32,4 +41,6 @@ public class BlogArticleDetailVo {
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date publishTime;
     private String ipAddress;
+    /** 网盘链接，仅返回类型与权限，不含明文 */
+    private List<PanLinkView> panLinks;
 }

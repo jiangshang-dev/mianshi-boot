@@ -1,0 +1,7 @@
+package org.jeecg.modules.space.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.jeecg.modules.space.entity.CoUserFollow;
+
+public interface CoUserFollowMapper extends BaseMapper<CoUserFollow> {
+}

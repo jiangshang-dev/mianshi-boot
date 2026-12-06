@@ -19,6 +19,8 @@ public class BlogArticleListVo {
     private Integer status;
     private String rejectReason;
     private boolean vipOnly;
+    private String accessType;
+    private int payPoints;
     private boolean recommend;
     private int viewCount;
     private int likeCount;

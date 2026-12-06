@@ -87,6 +87,36 @@
             <artifactId>jeecg-module-forum-biz</artifactId>
             <version>3.9.2</version>
         </dependency>
+        <!-- 视频 -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-video-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
+        <!-- 博主空间 -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-space-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
+        <!-- 统一内容权限 -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-access-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
+        <!-- 博客/视频合集 -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-collection-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
+        <!-- 统一资源 -->
+        <dependency>
+            <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-resource-biz</artifactId>
+            <version>3.9.2</version>
+        </dependency>
         <!-- 技术图书 -->
         <dependency>
             <groupId>org.jeecg</groupId>

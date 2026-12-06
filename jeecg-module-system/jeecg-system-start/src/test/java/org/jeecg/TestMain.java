@@ -1,7 +1,9 @@
 package org.jeecg;
 
 import com.alibaba.fastjson.JSONObject;
+import org.jeecg.common.util.PasswordUtil;
 import org.jeecg.common.util.RestUtil;
+import org.jeecg.common.util.encryption.AesEncryptUtil;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -14,6 +16,10 @@ import org.springframework.http.ResponseEntity;
  */
 public class TestMain {
     public static void main(String[] args) {
+        String userpassword = PasswordUtil.encrypt("admin", "admin123", "RCGTeGiH");
+        System.out.println(userpassword);
+    }
+    public static void main1(String[] args) {
         // 请求地址
         String url = "https://api3.boot.jeecg.com/sys/user/list";
         // 请求 Header （用于传递Token）

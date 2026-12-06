@@ -102,7 +102,15 @@ public class BookAppService {
 
         LambdaQueryWrapper<CoBook> qw = onSaleQuery();
         if (StringUtils.isNotBlank(categoryId)) {
-            qw.eq(CoBook::getCategoryId, categoryId);
+            CoBookCategory cat = categoryService.getById(categoryId);
+            String catName = cat == null ? null : cat.getName();
+            qw.and(w -> {
+                w.eq(CoBook::getCategoryId, categoryId);
+                // 兼容历史数据：只写了标签没写分类ID的图书
+                if (StringUtils.isNotBlank(catName)) {
+                    w.or().eq(CoBook::getTag, catName);
+                }
+            });
         }
         if ("featured".equals(tab)) {
             qw.eq(CoBook::getFeatured, 1);

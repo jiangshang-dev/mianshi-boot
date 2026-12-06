@@ -24,6 +24,7 @@ import org.jeecg.modules.forum.vo.ForumPostDetailVo;
 import org.jeecg.modules.forum.vo.ForumPostListVo;
 import org.jeecg.modules.forum.vo.ForumReplyVo;
 import org.jeecg.modules.forum.vo.ForumToggleVo;
+import org.jeecg.modules.resource.api.PanLinkFacade;
 import org.jeecg.modules.search.dto.SearchSyncMessage;
 import org.jeecg.modules.search.mq.SearchSyncProducer;
 import org.jeecg.modules.search.util.SearchSyncMessages;
@@ -64,6 +65,8 @@ public class ForumAppService {
     private final MqProducer producer;
     /** 广场发帖/删帖后同步搜索索引 */
     private final SearchSyncProducer searchSyncProducer;
+    /** 内容网盘链接 */
+    private final PanLinkFacade panLinkFacade;
 
     /** 广场话题列表。 */
     public List<ForumCategoryVo> categories() {
@@ -194,6 +197,7 @@ public class ForumAppService {
         vo.setCreateTime(post.getCreateTime());
         vo.setPostPoints(0);
         vo.setIpAddress(StringUtils.defaultString(post.getIpAddress()));
+        vo.setPanLinks(panLinkFacade.list("FORUM", post.getId()));
         if (me != null) {
             vo.setLiked(liked(me.getId(), CoForumLike.TYPE_POST, post.getId()));
             vo.setFavored(favored(me.getId(), post.getId()));
@@ -256,6 +260,7 @@ public class ForumAppService {
         post.setLastReplyTime(now);
         post.setIpAddress(StringUtils.trimToEmpty(ipAddress));
         postService.save(post);
+        panLinkFacade.save("FORUM", post.getId(), null, user.getId(), dto.getPanLinks());
         log.info("广场发帖 id={} user={} status=pending", post.getId(), user.getId());
         // PENDING 不可搜，仍发 SAVE 让消费端按 status 处理
         publishForumSearch(post, displayName(user), cat.getName());

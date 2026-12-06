@@ -8,7 +8,8 @@ jeecg:
     is-concurrent: true
   signatureSecret: dd05f1c54d63749eda95f9fa6d49v442a
   signUrls: /sys/dict/getDictItems/*,/sys/dict/loadDict/*,/sys/dict/loadDictOrderByValue/*,/sys/dict/loadDictItem/*,/sys/dict/loadTreeData,/sys/api/queryTableDictItemsByCode,/sys/api/queryFilterTableDictInfo,/sys/api/queryTableDictByKeys,/sys/api/translateDictFromTable,/sys/api/translateDictFromTableByKeys,/sys/sendChangePwdSms,/sys/user/sendChangePhoneSms,/sys/sms,/desform/api/sendVerifyCode
-  uploadType: alioss
+  # minio\alioss\rustfs
+  uploadType: rustfs
   domainUrl:
     pc: http://localhost:3100
     app: http://localhost:8051
@@ -41,6 +42,17 @@ jeecg:
     minio_name: ??
     minio_pass: ??
     bucketName: otatest
+  # RustFS（S3 兼容存储）；uploadType 切换为 rustfs 时生效
+  rustfs:
+    endpoint: ${RUSTFS_ENDPOINT:http://127.0.0.1:9006}
+    access-key: ${RUSTFS_ACCESS_KEY:K2qp1w6ii2RuhEfeAW5r}
+    secret-key: ${RUSTFS_SECRET_KEY:tzdYFlwbQNQFlFqYxvqu7nbyZ81S3cmGekN4gnFw}
+    bucket-name: ${RUSTFS_BUCKET:wanjuan-public}
+    region: ${RUSTFS_REGION:us-east-1}
+    # 对外访问域名，为空时按 endpoint/bucket/object 拼接
+    public-domain: ${RUSTFS_PUBLIC_DOMAIN:}
+    path-style: ${RUSTFS_PATH_STYLE:true}
+
   jmreport:
     saasMode:
     firewall:

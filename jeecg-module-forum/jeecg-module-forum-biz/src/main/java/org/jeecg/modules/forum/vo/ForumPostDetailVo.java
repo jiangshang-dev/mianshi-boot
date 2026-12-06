@@ -3,6 +3,7 @@ package org.jeecg.modules.forum.vo;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import org.jeecg.modules.resource.api.model.PanLinkView;
 
 import java.util.Date;
 import java.util.List;
@@ -61,4 +62,6 @@ public class ForumPostDetailVo {
     private String ipAddress;
     @Schema(description = "回复列表")
     private List<ForumReplyVo> replies;
+    @Schema(description = "网盘链接，不含明文")
+    private List<PanLinkView> panLinks;
 }

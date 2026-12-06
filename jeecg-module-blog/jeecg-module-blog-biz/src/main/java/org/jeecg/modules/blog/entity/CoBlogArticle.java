@@ -48,6 +48,10 @@ public class CoBlogArticle implements Serializable {
     private String rejectReason;
     @Excel(name = "会员全文", width = 10)
     private Integer vipOnly;
+    /** FREE/PLATFORM_VIP/SPACE_VIP/PAID */
+    private String accessType;
+    /** 付费阅读所需积分（accessType=PAID 时生效） */
+    private Integer payPoints;
     private String vipPreview;
     @Excel(name = "推荐", width = 8)
     private Integer recommend;

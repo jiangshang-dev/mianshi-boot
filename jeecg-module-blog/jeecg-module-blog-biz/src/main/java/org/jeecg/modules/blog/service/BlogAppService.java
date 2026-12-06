@@ -15,9 +15,11 @@ import org.jeecg.modules.blog.entity.CoBlogCategory;
 import org.jeecg.modules.blog.entity.CoBlogFavorite;
 import org.jeecg.modules.blog.entity.CoBlogLike;
 import org.jeecg.modules.blog.entity.CoBlogRead;
+import org.jeecg.modules.blog.entity.CoBlogUnlock;
 import org.jeecg.modules.blog.dto.BlogSubmitDTO;
 import org.jeecg.modules.blog.mapper.CoBlogArticleMapper;
 import org.jeecg.modules.blog.mapper.CoBlogReadMapper;
+import org.jeecg.modules.blog.mapper.CoBlogUnlockMapper;
 import org.jeecg.modules.blog.vo.BlogArticleDetailVo;
 import org.jeecg.modules.blog.vo.BlogArticleListVo;
 import org.jeecg.modules.blog.vo.BlogCategoryVo;
@@ -41,6 +43,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.jeecg.modules.resource.api.PanLinkFacade;
+
 import static org.jeecg.common.constant.RedisConstant.ARTICLE_DETAIL;
 
 @Slf4j
@@ -57,11 +61,13 @@ public class BlogAppService {
     private final CoBlogFavoriteService favoriteService;
     private final CoBlogReadService readService;
     private final CoBlogReadMapper readMapper;
+    private final CoBlogUnlockMapper unlockMapper;
     private final IFdUserService userService;
     private final PointsFacade pointsFacade;
     private final ObjectProvider<AiQuotaFacade> quotaFacade;
     /** 专栏投稿/删除后同步搜索索引 */
     private final SearchSyncProducer searchSyncProducer;
+    private final PanLinkFacade panLinkFacade;
 
     public List<BlogCategoryVo> categories() {
         settingService.assertEnabled();
@@ -110,12 +116,6 @@ public class BlogAppService {
 
     @Transactional(rollbackFor = Exception.class)
     public BlogArticleDetailVo detail(String id, String authorization) {
-        String key = ARTICLE_DETAIL + id;
-        // 缓存文章详情
-        Object cached = redisUtil.get(key);
-        if (cached != null) {
-            return JSONUtil.toBean(cached.toString(), BlogArticleDetailVo.class);
-        }
         settingService.assertEnabled();
         CoBlogArticle article = articleService.getById(id);
         if (article == null || article.getStatus() == null || article.getStatus() != 1) {
@@ -130,14 +130,21 @@ public class BlogAppService {
         }
         article = articleService.getById(id);
         if (article==null) {
-            // 文章不存在，缓存空字符串
-            redisUtil.set(key, "", 10);
             throw new JeecgBootException("文章不存在");
         }
         boolean member = isActiveMember(user);
         boolean gateOn = isMemberGateOn();
-        boolean vipOnly = article.getVipOnly() != null && article.getVipOnly() == 1;
-        boolean locked = gateOn && vipOnly && !member;
+        String accessType = StringUtils.defaultIfBlank(article.getAccessType(),
+                article.getVipOnly() != null && article.getVipOnly() == 1 ? "PLATFORM_VIP" : "FREE");
+        boolean vipOnly = "PLATFORM_VIP".equals(accessType) || "SPACE_VIP".equals(accessType)
+                || (article.getVipOnly() != null && article.getVipOnly() == 1);
+        int payPoints = article.getPayPoints() == null ? 0 : article.getPayPoints();
+        boolean paid = "PAID".equals(accessType) && payPoints > 0;
+        boolean isAuthor = user != null && article.getAuthorUserId() != null && article.getAuthorUserId().equals(user.getId());
+        boolean unlocked = !paid || isAuthor || hasUnlock(user, article.getId());
+        boolean memberLocked = gateOn && vipOnly && !member && !isAuthor;
+        boolean payLocked = paid && !unlocked;
+        boolean locked = memberLocked || payLocked;
         BlogArticleDetailVo vo = new BlogArticleDetailVo();
         vo.setId(article.getId());
         vo.setCategoryId(article.getCategoryId());
@@ -150,8 +157,12 @@ public class BlogAppService {
         vo.setAuthorUserId(article.getAuthorUserId() == null ? null : String.valueOf(article.getAuthorUserId()));
         vo.setStatus(article.getStatus());
         vo.setRejectReason(article.getRejectReason());
+        vo.setAccessType(accessType);
+        vo.setPayPoints(payPoints);
+        vo.setPayLocked(payLocked);
+        vo.setUnlocked(!paid || unlocked);
         vo.setVipOnly(vipOnly);
-        vo.setVipLocked(locked);
+        vo.setVipLocked(memberLocked);
         vo.setContent(locked ? preview(article) : StringUtils.defaultString(article.getContent()));
         vo.setViewCount(nvl(article.getViewCount()));
         vo.setLikeCount(nvl(article.getLikeCount()));
@@ -160,6 +171,7 @@ public class BlogAppService {
         vo.setPublishTime(article.getPublishTime() != null ? article.getPublishTime() : article.getCreateTime());
         vo.setReadPoints(awarded);
         vo.setIpAddress(StringUtils.defaultString(article.getIpAddress()));
+        vo.setPanLinks(panLinkFacade.list("BLOG", article.getId()));
         if (user != null) {
             vo.setLiked(likeService.lambdaQuery()
                     .eq(CoBlogLike::getArticleId, article.getId())
@@ -171,7 +183,6 @@ public class BlogAppService {
                     .count() > 0);
         }
         // 更新redis
-        redisUtil.set(key, JSONUtil.toJsonStr(vo));
         log.info("专栏详情 id={} user={} locked={} awarded={}", id, user == null ? 0 : user.getId(), locked, awarded);
         return vo;
     }
@@ -294,6 +305,21 @@ public class BlogAppService {
         article.setSummary(StringUtils.abbreviate(StringUtils.defaultIfBlank(dto.getSummary(), title), 200));
         article.setCoverUrl(StringUtils.trimToEmpty(dto.getCoverUrl()));
         article.setContent(content);
+        String accessType = StringUtils.defaultIfBlank(dto.getAccessType(), "FREE");
+        if (!"FREE".equals(accessType) && !"PLATFORM_VIP".equals(accessType) && !"PAID".equals(accessType)) {
+            accessType = "FREE";
+        }
+        int payPoints = dto.getPayPoints() == null ? 0 : Math.max(0, dto.getPayPoints());
+        if ("PAID".equals(accessType)) {
+            if (payPoints <= 0) {
+                throw new JeecgBootException("请设置付费阅读所需积分");
+            }
+        } else {
+            payPoints = 0;
+        }
+        article.setAccessType(accessType);
+        article.setPayPoints(payPoints);
+        article.setVipOnly("PLATFORM_VIP".equals(accessType) ? 1 : 0);
         article.setAuthorName(resolveAuthorName(user));
         article.setStatus(0);
         article.setRejectReason(null);
@@ -307,10 +333,47 @@ public class BlogAppService {
         } else {
             articleService.updateById(article);
         }
+        panLinkFacade.save("BLOG", article.getId(), null, user.getId(), dto.getPanLinks());
+        redisUtil.del(ARTICLE_DETAIL + article.getId());
         // 用户投稿：status=0 待审，同步后消费端不会入可搜索引
         publishBlogSearch(article);
         log.info("用户投稿专栏 id={} user={} status=pending", article.getId(), user.getId());
         return toOwnerDetail(article);
+    }
+
+    /** 积分付费解锁专栏。 */
+    @Transactional(rollbackFor = Exception.class)
+    public BlogArticleDetailVo unlock(String id, String authorization) {
+        settingService.assertEnabled();
+        FdUser user = userService.requireActiveUser(authorization);
+        CoBlogArticle article = mustOnSale(id);
+        String accessType = StringUtils.defaultIfBlank(article.getAccessType(), "FREE");
+        int payPoints = article.getPayPoints() == null ? 0 : article.getPayPoints();
+        if (!"PAID".equals(accessType) || payPoints <= 0) {
+            throw new JeecgBootException("该专栏无需付费解锁");
+        }
+        boolean isAuthor = article.getAuthorUserId() != null && article.getAuthorUserId().equals(user.getId());
+        if (!isAuthor && !hasUnlock(user, id)) {
+            pointsFacade.deduct(user.getId(), payPoints, "blog_unlock", id, "解锁专栏");
+            CoBlogUnlock row = new CoBlogUnlock();
+            row.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
+            row.setArticleId(id);
+            row.setUserId(user.getId());
+            row.setPayPoints(payPoints);
+            row.setCreateTime(new Date());
+            unlockMapper.insert(row);
+            log.info("专栏积分解锁 user={} article={} points={}", user.getId(), id, payPoints);
+        }
+        return detail(id, authorization);
+    }
+
+    private boolean hasUnlock(FdUser user, String articleId) {
+        if (user == null || StringUtils.isBlank(articleId)) {
+            return false;
+        }
+        return unlockMapper.selectCount(new LambdaQueryWrapper<CoBlogUnlock>()
+                .eq(CoBlogUnlock::getArticleId, articleId)
+                .eq(CoBlogUnlock::getUserId, user.getId())) > 0;
     }
 
     public IPage<BlogArticleListVo> mine(String authorization, Integer pageNo, Integer pageSize) {
@@ -555,6 +618,8 @@ public class BlogAppService {
         vo.setStatus(row.getStatus());
         vo.setRejectReason(row.getRejectReason());
         vo.setVipOnly(row.getVipOnly() != null && row.getVipOnly() == 1);
+        vo.setAccessType(StringUtils.defaultIfBlank(row.getAccessType(), "FREE"));
+        vo.setPayPoints(nvl(row.getPayPoints()));
         vo.setRecommend(row.getRecommend() != null && row.getRecommend() == 1);
         vo.setViewCount(nvl(row.getViewCount()));
         vo.setLikeCount(nvl(row.getLikeCount()));
@@ -605,6 +670,9 @@ public class BlogAppService {
         vo.setStatus(article.getStatus());
         vo.setRejectReason(article.getRejectReason());
         vo.setVipOnly(article.getVipOnly() != null && article.getVipOnly() == 1);
+        vo.setAccessType(StringUtils.defaultIfBlank(article.getAccessType(), "FREE"));
+        vo.setPayPoints(nvl(article.getPayPoints()));
+        vo.setUnlocked(true);
         vo.setVipLocked(false);
         vo.setViewCount(nvl(article.getViewCount()));
         vo.setLikeCount(nvl(article.getLikeCount()));
@@ -612,6 +680,7 @@ public class BlogAppService {
         vo.setFavoriteCount(nvl(article.getFavoriteCount()));
         vo.setPublishTime(article.getPublishTime() != null ? article.getPublishTime() : article.getCreateTime());
         vo.setIpAddress(StringUtils.defaultString(article.getIpAddress()));
+        vo.setPanLinks(panLinkFacade.list("BLOG", article.getId()));
         return vo;
     }
 

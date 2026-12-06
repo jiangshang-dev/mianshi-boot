@@ -1,6 +1,7 @@
 package org.jeecg.modules.forum.dto;
 
 import lombok.Data;
+import org.jeecg.modules.resource.api.model.PanLinkDTO;
 
 import java.util.List;
 
@@ -10,4 +11,6 @@ public class ForumPostCreateDTO {
     private String title;
     private String content;
     private List<String> images;
+    /** 网盘链接，null 表示不修改 */
+    private List<PanLinkDTO> panLinks;
 }

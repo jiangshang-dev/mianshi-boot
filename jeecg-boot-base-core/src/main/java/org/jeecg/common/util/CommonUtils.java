@@ -87,6 +87,8 @@ public class CommonUtils {
                 String relativePath = bizPath+"/"+fileName;
                 if(CommonConstant.UPLOAD_TYPE_MINIO.equals(uploadType)){
                     dbPath = MinioUtil.upload(in,relativePath);
+                }else if(CommonConstant.UPLOAD_TYPE_RUSRFS.equals(uploadType)){
+                    dbPath = RustfsUtil.upload(in,relativePath);
                 }else if(CommonConstant.UPLOAD_TYPE_OSS.equals(uploadType)){
                     dbPath = OssBootUtil.upload(in,relativePath);
                 }
@@ -152,7 +154,7 @@ public class CommonUtils {
             if (CommonConstant.UPLOAD_TYPE_MINIO.equals(uploadType)) {
                 url = MinioUtil.upload(file, bizPath);
             } else if (CommonConstant.UPLOAD_TYPE_RUSRFS.equals(uploadType)) {
-                url = MinioUtil.upload(file, bizPath);
+                url = RustfsUtil.upload(file, bizPath);
             } else {
                 url = OssBootUtil.upload(file, bizPath);
             }
@@ -234,6 +236,9 @@ public class CommonUtils {
         try {
             if (CommonConstant.UPLOAD_TYPE_MINIO.equals(uploadType)) {
                 url = MinioUtil.upload(file, bizPath, customBucket);
+            } else if (CommonConstant.UPLOAD_TYPE_RUSRFS.equals(uploadType)) {
+                // RustFS 使用 jeecg.rustfs.bucket-name，自定义桶场景较少，沿用默认桶
+                url = RustfsUtil.upload(file, bizPath);
             } else {
                 url = OssBootUtil.upload(file, bizPath, customBucket);
             }

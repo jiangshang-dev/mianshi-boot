@@ -29,6 +29,11 @@
         </dependency>
         <dependency>
             <groupId>org.jeecg</groupId>
+            <artifactId>jeecg-module-resource-api</artifactId>
+            <version>3.9.2</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jeecg</groupId>
             <artifactId>jeecg-module-search-api</artifactId>
             <version>3.9.2</version>
         </dependency>

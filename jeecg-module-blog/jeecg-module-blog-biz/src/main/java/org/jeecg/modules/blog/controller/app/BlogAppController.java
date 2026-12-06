@@ -124,6 +124,14 @@ public class BlogAppController {
         return Result.OK("ok");
     }
 
+    @AutoLog(value = "App专栏-积分解锁")
+    @Operation(summary = "积分付费解锁专栏全文")
+    @PostMapping("/articles/{id}/unlock")
+    public Result<BlogArticleDetailVo> unlock(@RequestHeader("Authorization") String authorization,
+                                              @PathVariable String id) {
+        return Result.OK(blogAppService.unlock(id, authorization));
+    }
+
     @AutoLog(value = "App专栏-评论列表")
     @Operation(summary = "专栏评论列表")
     @GetMapping("/articles/{id}/comments")
