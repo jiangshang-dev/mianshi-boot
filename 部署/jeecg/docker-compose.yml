@@ -36,6 +36,10 @@ services:
       - "443:443"
     volumes:
       - /home/ssloffer/Nginx:/etc/nginx/ssl:ro
+      - ./jeecgboot-vue3/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - /home/docker/pcoffer/dist:/var/www/pcoffer:ro
+      - /home/docker/jeecg/jeecgboot-vue3/dist:/var/www/admin:ro
+      - /home/docker/offer-kit/dist:/var/www/offer:ro
 
   rustfs:
     image: rustfs/rustfs:latest
