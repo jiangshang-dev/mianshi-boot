@@ -1,0 +1,56 @@
+services:
+  jeecg-boot-system:
+    build:
+      context: ./jeecg-boot-system
+    restart: on-failure
+    container_name: jeecg-boot-system
+    image: jeecg-boot-system
+    hostname: jeecg-boot-system
+    depends_on:
+      rustfs:
+        condition: service_started
+    ports:
+      - 8080:8080
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      JEECG_UPLOADTYPE: rustfs
+      RUSTFS_ENDPOINT: http://rustfs:9000
+      RUSTFS_ACCESS_KEY: K2qp1w6ii2RuhEfeAW5r
+      RUSTFS_SECRET_KEY: tzdYFlwbQNQFlFqYxvqu7nbyZ81S3cmGekN4gnFw
+      RUSTFS_BUCKET: wanjuan-public
+      RUSTFS_REGION: us-east-1
+      # public-domain 配置后不再自动拼 bucket，桶名写在路径里
+      RUSTFS_PUBLIC_DOMAIN: https://mianshi-offer.cn/rustfs
+      RUSTFS_PATH_STYLE: "true"
+
+  jeecg-vue:
+    build:
+      context: ./jeecgboot-vue3
+    container_name: jeecgboot-vue3-nginx
+    image: jeecgboot-vue3
+    depends_on:
+      - jeecg-boot-system
+      - rustfs
+    ports:
+      - 80:80
+      - "443:443"
+    volumes:
+      - /home/ssloffer/Nginx:/etc/nginx/ssl:ro
+
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: rustfs
+    restart: unless-stopped
+    command: ["/data"]
+    environment:
+      RUSTFS_ACCESS_KEY: K2qp1w6ii2RuhEfeAW5r
+      RUSTFS_SECRET_KEY: tzdYFlwbQNQFlFqYxvqu7nbyZ81S3cmGekN4gnFw
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_OBS_LOGGER_LEVEL: error
+    volumes:
+      - ./rustfs/rustfs-data:/data
+    ports:
+      - "9006:9000"
+      - "9001:9001"
