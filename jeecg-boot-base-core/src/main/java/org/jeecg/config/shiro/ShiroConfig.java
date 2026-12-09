@@ -216,6 +216,9 @@ public class ShiroConfig {
         filterChainDefinitionMap.put("/api/content-reports/**", "anon");
         filterChainDefinitionMap.put("/api/app/features", "anon");
         filterChainDefinitionMap.put("/api/app/features/**", "anon");
+        // PC 站点主题 / 背景音乐（公开读取）
+        filterChainDefinitionMap.put("/api/site/theme", "anon");
+        filterChainDefinitionMap.put("/api/site/**", "anon");
         // 会员 / IAP：App 用 Authorization Bearer 自检；华为回调无登录态
         filterChainDefinitionMap.put("/api/member", "anon");
         filterChainDefinitionMap.put("/api/member/**", "anon");
