@@ -17,3 +17,6 @@ docker exec jeecg-boot-system getent hosts rustfs
 ```
 
 `getent` 打出 IP 之后，再传文件。把 `docker logs rustfs --tail 80` 的内容发过来，我可以对上具体退出原因。
+
+控制台：
+http://103.233.254.223:9001/rustfs/console/buckets/?bucket=wanjuan-public
