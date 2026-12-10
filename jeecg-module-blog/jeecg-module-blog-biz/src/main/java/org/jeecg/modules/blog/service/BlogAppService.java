@@ -26,6 +26,7 @@ import org.jeecg.modules.blog.vo.BlogCategoryVo;
 import org.jeecg.modules.blog.vo.BlogSettingVo;
 import org.jeecg.modules.blog.vo.BlogToggleVo;
 import org.jeecg.modules.mall.api.PointsFacade;
+import org.jeecg.modules.space.api.SpaceMemberFacade;
 import org.jeecg.modules.member.api.AiQuotaFacade;
 import org.jeecg.modules.search.dto.SearchSyncMessage;
 import org.jeecg.modules.search.mq.SearchSyncProducer;
@@ -64,6 +65,7 @@ public class BlogAppService {
     private final CoBlogUnlockMapper unlockMapper;
     private final IFdUserService userService;
     private final PointsFacade pointsFacade;
+    private final SpaceMemberFacade spaceMemberFacade;
     private final ObjectProvider<AiQuotaFacade> quotaFacade;
     /** 专栏投稿/删除后同步搜索索引 */
     private final SearchSyncProducer searchSyncProducer;
@@ -136,13 +138,19 @@ public class BlogAppService {
         boolean gateOn = isMemberGateOn();
         String accessType = StringUtils.defaultIfBlank(article.getAccessType(),
                 article.getVipOnly() != null && article.getVipOnly() == 1 ? "PLATFORM_VIP" : "FREE");
-        boolean vipOnly = "PLATFORM_VIP".equals(accessType) || "SPACE_VIP".equals(accessType)
+        boolean platformVip = "PLATFORM_VIP".equals(accessType);
+        boolean spaceVip = "SPACE_VIP".equals(accessType);
+        boolean vipOnly = platformVip || spaceVip
                 || (article.getVipOnly() != null && article.getVipOnly() == 1);
         int payPoints = article.getPayPoints() == null ? 0 : article.getPayPoints();
         boolean paid = "PAID".equals(accessType) && payPoints > 0;
         boolean isAuthor = user != null && article.getAuthorUserId() != null && article.getAuthorUserId().equals(user.getId());
         boolean unlocked = !paid || isAuthor || hasUnlock(user, article.getId());
-        boolean memberLocked = gateOn && vipOnly && !member && !isAuthor;
+        boolean spaceMember = !spaceVip || (user != null
+                && spaceMemberFacade.isActiveMemberOfOwner(user.getId(), article.getAuthorUserId())
+                && spacePlanAllowed(article, user));
+        boolean memberLocked = gateOn && !isAuthor && ((platformVip && !member) || (spaceVip && !spaceMember));
+        boolean spaceVipLocked = gateOn && spaceVip && !spaceMember && !isAuthor;
         boolean payLocked = paid && !unlocked;
         boolean locked = memberLocked || payLocked;
         BlogArticleDetailVo vo = new BlogArticleDetailVo();
@@ -163,6 +171,8 @@ public class BlogAppService {
         vo.setUnlocked(!paid || unlocked);
         vo.setVipOnly(vipOnly);
         vo.setVipLocked(memberLocked);
+        vo.setSpaceVipLocked(spaceVipLocked);
+        vo.setSpacePlanIds(StringUtils.defaultString(article.getSpacePlanIds()));
         vo.setContent(locked ? preview(article) : StringUtils.defaultString(article.getContent()));
         vo.setViewCount(nvl(article.getViewCount()));
         vo.setLikeCount(nvl(article.getLikeCount()));
@@ -306,7 +316,8 @@ public class BlogAppService {
         article.setCoverUrl(StringUtils.trimToEmpty(dto.getCoverUrl()));
         article.setContent(content);
         String accessType = StringUtils.defaultIfBlank(dto.getAccessType(), "FREE");
-        if (!"FREE".equals(accessType) && !"PLATFORM_VIP".equals(accessType) && !"PAID".equals(accessType)) {
+        if (!"FREE".equals(accessType) && !"PLATFORM_VIP".equals(accessType)
+                && !"SPACE_VIP".equals(accessType) && !"PAID".equals(accessType)) {
             accessType = "FREE";
         }
         int payPoints = dto.getPayPoints() == null ? 0 : Math.max(0, dto.getPayPoints());
@@ -319,7 +330,8 @@ public class BlogAppService {
         }
         article.setAccessType(accessType);
         article.setPayPoints(payPoints);
-        article.setVipOnly("PLATFORM_VIP".equals(accessType) ? 1 : 0);
+        article.setVipOnly(("PLATFORM_VIP".equals(accessType) || "SPACE_VIP".equals(accessType)) ? 1 : 0);
+        article.setSpacePlanIds("SPACE_VIP".equals(accessType) ? sanitizePlanIds(dto.getSpacePlanIds()) : "");
         article.setAuthorName(resolveAuthorName(user));
         article.setStatus(0);
         article.setRejectReason(null);
@@ -333,7 +345,8 @@ public class BlogAppService {
         } else {
             articleService.updateById(article);
         }
-        panLinkFacade.save("BLOG", article.getId(), null, user.getId(), dto.getPanLinks());
+        panLinkFacade.save("BLOG", article.getId(), spaceMemberFacade.spaceIdOfOwner(user.getId()),
+                user.getId(), dto.getPanLinks());
         redisUtil.del(ARTICLE_DETAIL + article.getId());
         // 用户投稿：status=0 待审，同步后消费端不会入可搜索引
         publishBlogSearch(article);
@@ -569,6 +582,46 @@ public class BlogAppService {
         return i;
     }
 
+    /** 空间会员内容：空的套餐限制表示该博主任意套餐可读 */
+    private boolean spacePlanAllowed(CoBlogArticle article, FdUser user) {
+        String allowed = StringUtils.trimToEmpty(article.getSpacePlanIds());
+        if (allowed.isEmpty()) {
+            return true;
+        }
+        String planId = spaceMemberFacade.activePlanIdOfOwner(user.getId(), article.getAuthorUserId());
+        if (StringUtils.isBlank(planId)) {
+            return false;
+        }
+        for (String item : allowed.split(",")) {
+            if (planId.equals(item.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String sanitizePlanIds(String raw) {
+        if (StringUtils.isBlank(raw)) {
+            return "";
+        }
+        StringBuilder builder = new StringBuilder();
+        int count = 0;
+        for (String item : raw.split(",")) {
+            String id = StringUtils.trimToEmpty(item);
+            if (id.isEmpty() || id.length() > 32 || builder.indexOf(id) >= 0) {
+                continue;
+            }
+            if (count > 0) {
+                builder.append(',');
+            }
+            builder.append(id);
+            if (++count >= 20) {
+                break;
+            }
+        }
+        return StringUtils.abbreviate(builder.toString(), 500);
+    }
+
     private boolean isActiveMember(FdUser user) {
         if (user == null || user.getMemberStatus() == null || user.getMemberStatus() != 1) {
             return false;
@@ -672,6 +725,7 @@ public class BlogAppService {
         vo.setVipOnly(article.getVipOnly() != null && article.getVipOnly() == 1);
         vo.setAccessType(StringUtils.defaultIfBlank(article.getAccessType(), "FREE"));
         vo.setPayPoints(nvl(article.getPayPoints()));
+        vo.setSpacePlanIds(StringUtils.defaultString(article.getSpacePlanIds()));
         vo.setUnlocked(true);
         vo.setVipLocked(false);
         vo.setViewCount(nvl(article.getViewCount()));

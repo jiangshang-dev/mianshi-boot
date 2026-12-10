@@ -58,6 +58,9 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
     @Autowired
     private SearchSyncProducer searchSyncProducer;
 
+    @Autowired
+    private org.jeecg.modules.resource.api.PanLinkFacade panLinkFacade;
+
     @Operation(summary = "专栏文章-分页列表")
     @GetMapping("/list")
     public Result<IPage<CoBlogArticle>> list(CoBlogArticle query,
@@ -208,6 +211,13 @@ public class CoBlogArticleAdminController extends JeecgController<CoBlogArticle,
         }
         fillCategoryNames(List.of(entity));
         return Result.OK(entity);
+    }
+
+    @Operation(summary = "专栏文章-网盘链接（明文）")
+    @GetMapping("/panLinks/{id}")
+    public Result<java.util.List<org.jeecg.modules.resource.api.model.PanLinkAdminView>> panLinks(
+            @org.springframework.web.bind.annotation.PathVariable("id") String id) {
+        return Result.OK(panLinkFacade.listWithSecret("BLOG", id));
     }
 
     private void applyPartialFlags(CoBlogArticle db, CoBlogArticle incoming) {

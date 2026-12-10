@@ -222,6 +222,8 @@ public class ShiroConfig {
         // 会员 / IAP：App 用 Authorization Bearer 自检；华为回调无登录态
         filterChainDefinitionMap.put("/api/member", "anon");
         filterChainDefinitionMap.put("/api/member/**", "anon");
+        // 空间会员：支付宝异步回调无登录态
+        filterChainDefinitionMap.put("/api/space/member/alipay/notify", "anon");
         filterChainDefinitionMap.put("/api/mall", "anon");
         filterChainDefinitionMap.put("/api/mall/**", "anon");
         filterChainDefinitionMap.put("/api/points", "anon");

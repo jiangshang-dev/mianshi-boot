@@ -19,6 +19,15 @@ public interface SpaceMemberFacade {
     /** 空间可售套餐 */
     List<SpaceMemberPlanView> listPlans(String spaceId);
 
+    /** 博主用户 ID 对应的空间 ID，未建空间返回 null */
+    String spaceIdOfOwner(Long ownerUserId);
+
+    /** 用户是否为该博主空间的有效会员（内容鉴权用） */
+    boolean isActiveMemberOfOwner(Long userId, Long ownerUserId);
+
+    /** 用户在该博主空间的当前有效套餐 ID，非会员返回 null */
+    String activePlanIdOfOwner(Long userId, Long ownerUserId);
+
     /** 支付成功后授予/续期空间会员（按 orderId 幂等） */
     void grant(Long userId, String spaceId, String planId, String orderId, String source);
 

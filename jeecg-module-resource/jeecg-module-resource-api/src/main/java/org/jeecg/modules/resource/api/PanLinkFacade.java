@@ -1,5 +1,6 @@
 package org.jeecg.modules.resource.api;
 
+import org.jeecg.modules.resource.api.model.PanLinkAdminView;
 import org.jeecg.modules.resource.api.model.PanLinkDTO;
 import org.jeecg.modules.resource.api.model.PanLinkUnlockView;
 import org.jeecg.modules.resource.api.model.PanLinkView;
@@ -20,6 +21,9 @@ public interface PanLinkFacade {
     /** 内容详情的网盘链接列表，不含明文 */
     List<PanLinkView> list(String contentType, String contentId);
 
-    /** 按资源ID解锁，校验平台会员/空间会员 */
+    /** 按资源ID解锁，校验平台会员/空间会员；作者本人直接放行 */
     PanLinkUnlockView unlock(Long userId, String resourceId);
+
+    /** 管理端：内容网盘链接明文（含地址与提取码） */
+    List<PanLinkAdminView> listWithSecret(String contentType, String contentId);
 }

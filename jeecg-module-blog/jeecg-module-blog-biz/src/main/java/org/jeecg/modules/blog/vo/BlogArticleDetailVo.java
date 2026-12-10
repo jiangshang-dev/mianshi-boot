@@ -23,6 +23,10 @@ public class BlogArticleDetailVo {
     private String rejectReason;
     private boolean vipOnly;
     private boolean vipLocked;
+    /** 空间会员专享未开通 */
+    private boolean spaceVipLocked;
+    /** 空间会员可读套餐ID，逗号分隔，空表示不限 */
+    private String spacePlanIds;
     /** FREE/PLATFORM_VIP/SPACE_VIP/PAID */
     private String accessType;
     private int payPoints;

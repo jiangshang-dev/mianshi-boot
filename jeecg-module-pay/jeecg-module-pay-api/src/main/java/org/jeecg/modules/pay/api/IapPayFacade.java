@@ -46,8 +46,17 @@ public interface IapPayFacade {
 
     /**
      * 对 pending 的支付宝订单调用 alipay.trade.precreate，返回扫码内容。
+     * 异步通知走全局默认 notify-url。
      */
-    AlipayQrResult createAlipayQr(String orderId, String subject);
+    default AlipayQrResult createAlipayQr(String orderId, String subject) {
+        return createAlipayQr(orderId, subject, null);
+    }
+
+    /**
+     * 对 pending 的支付宝订单调用 alipay.trade.precreate，返回扫码内容。
+     * notifyUrl 非空时覆盖全局默认异步通知地址，用于不同业务各自发货。
+     */
+    AlipayQrResult createAlipayQr(String orderId, String subject, String notifyUrl);
 
     /**
      * 处理支付宝异步通知：验签 → 标 paid。返回刚支付成功的订单；忽略/重复则返回 null 或已支付单。

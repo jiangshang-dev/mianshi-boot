@@ -7,6 +7,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.jeecg.common.exception.JeecgBootException;
 import org.jeecg.common.util.IdGeneratorUtil;
 import org.jeecg.modules.resource.api.PanLinkFacade;
+import org.jeecg.modules.resource.api.model.PanLinkAdminView;
 import org.jeecg.modules.resource.api.model.PanLinkDTO;
 import org.jeecg.modules.resource.api.model.PanLinkUnlockView;
 import org.jeecg.modules.resource.api.model.PanLinkView;
@@ -95,7 +96,7 @@ public class PanLinkServiceImpl implements PanLinkFacade {
             }
             CoResource resource = new CoResource();
             resource.setId(IdGeneratorUtil.getSnowflakeNextIdStr());
-            resource.setSpaceId(spaceId);
+            resource.setSpaceId(resolveSpaceId(spaceId, userId));
             resource.setUserId(userId);
             resource.setTitle(StringUtils.abbreviate(url, 200));
             resource.setResourceType("PAN");
@@ -167,20 +168,22 @@ public class PanLinkServiceImpl implements PanLinkFacade {
             throw new JeecgBootException("网盘链接不存在");
         }
         String accessType = StringUtils.defaultIfBlank(resource.getAccessType(), "FREE");
-        if ("PLATFORM_VIP".equals(accessType)) {
+        boolean author = resource.getUserId() != null && resource.getUserId().equals(userId);
+        if (!author && "PLATFORM_VIP".equals(accessType)) {
             Integer count = jdbcTemplate.queryForObject(
                     "select count(*) from co_member_record where user_id=? and (end_time is null or end_time > now())",
                     Integer.class, userId);
             if (count == null || count == 0) {
                 throw new JeecgBootException("该网盘链接需要平台会员");
             }
-        } else if ("SPACE_VIP".equals(accessType)) {
-            if (StringUtils.isBlank(resource.getSpaceId())) {
+        } else if (!author && "SPACE_VIP".equals(accessType)) {
+            String spaceId = resolveSpaceId(resource.getSpaceId(), resource.getUserId());
+            if (StringUtils.isBlank(spaceId)) {
                 throw new JeecgBootException("该资源未绑定博主空间，暂不可解锁");
             }
             Integer count = jdbcTemplate.queryForObject(
                     "select count(*) from co_space_member where space_id=? and user_id=? and status=1 and end_time > now()",
-                    Integer.class, resource.getSpaceId(), userId);
+                    Integer.class, spaceId, userId);
             if (count == null || count == 0) {
                 throw new JeecgBootException("该网盘链接需要博主空间会员");
             }
@@ -193,5 +196,44 @@ public class PanLinkServiceImpl implements PanLinkFacade {
         view.setCode(panCrypto.decrypt(resource.getPanCodeCipher()));
         jdbcTemplate.update("update co_resource set view_count = view_count + 1 where id = ?", resourceId);
         return view;
+    }
+
+    @Override
+    public List<PanLinkAdminView> listWithSecret(String contentType, String contentId) {
+        List<PanLinkAdminView> out = new ArrayList<>();
+        if (StringUtils.isBlank(contentType) || StringUtils.isBlank(contentId)) {
+            return out;
+        }
+        List<CoContentResource> rels = relMapper.selectList(new LambdaQueryWrapper<CoContentResource>()
+                .eq(CoContentResource::getContentType, contentType)
+                .eq(CoContentResource::getContentId, contentId)
+                .orderByAsc(CoContentResource::getSortNo));
+        for (CoContentResource rel : rels) {
+            CoResource resource = resourceMapper.selectById(rel.getResourceId());
+            if (resource == null) {
+                continue;
+            }
+            PanLinkAdminView view = new PanLinkAdminView();
+            view.setResourceId(resource.getId());
+            view.setPanType(resource.getPanType());
+            view.setAccessType(StringUtils.defaultIfBlank(resource.getAccessType(), "FREE"));
+            view.setUrl(panCrypto.decrypt(resource.getPanUrlCipher()));
+            view.setCode(panCrypto.decrypt(resource.getPanCodeCipher()));
+            out.add(view);
+        }
+        return out;
+    }
+
+    /** 空间ID缺失时按资源所属博主解析，兼容历史数据 */
+    private String resolveSpaceId(String spaceId, Long userId) {
+        if (StringUtils.isNotBlank(spaceId)) {
+            return spaceId;
+        }
+        if (userId == null) {
+            return null;
+        }
+        List<String> ids = jdbcTemplate.queryForList(
+                "select id from co_space where user_id = ? limit 1", String.class, userId);
+        return ids.isEmpty() ? null : ids.get(0);
     }
 }

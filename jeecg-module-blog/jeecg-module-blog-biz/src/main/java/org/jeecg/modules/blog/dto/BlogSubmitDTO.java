@@ -19,6 +19,8 @@ public class BlogSubmitDTO {
     private String accessType;
     /** 付费阅读所需积分 */
     private Integer payPoints;
+    /** SPACE_VIP 可阅读的套餐ID，逗号分隔；空表示不限套餐 */
+    private String spacePlanIds;
     /** 网盘链接，null 表示不修改 */
     private List<PanLinkDTO> panLinks;
 }

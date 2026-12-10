@@ -65,11 +65,16 @@ public class AlipayTradeClient {
     }
 
     public String precreate(String outTradeNo, String subject, int amountFen, String body) {
+        return precreate(outTradeNo, subject, amountFen, body, null);
+    }
+
+    public String precreate(String outTradeNo, String subject, int amountFen, String body, String notifyUrl) {
         ensureClient();
         if (amountFen <= 0) {
             throw new JeecgBootException("支付金额必须大于 0");
         }
-        if (StringUtils.isBlank(properties.getNotifyUrl())) {
+        String notify = StringUtils.isNotBlank(notifyUrl) ? notifyUrl : properties.getNotifyUrl();
+        if (StringUtils.isBlank(notify)) {
             throw new JeecgBootException("未配置 alipay.notify-url，无法发起扫码支付");
         }
         try {
@@ -83,7 +88,7 @@ public class AlipayTradeClient {
             biz.put("product_code", "FACE_TO_FACE_PAYMENT");
 
             AlipayTradePrecreateRequest request = new AlipayTradePrecreateRequest();
-            request.setNotifyUrl(properties.getNotifyUrl());
+            request.setNotifyUrl(notify);
             if (StringUtils.isNotBlank(properties.getReturnUrl())) {
                 request.setReturnUrl(properties.getReturnUrl());
             }

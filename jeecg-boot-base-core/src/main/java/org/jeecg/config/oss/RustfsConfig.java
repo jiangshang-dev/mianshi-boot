@@ -44,6 +44,11 @@ public class RustfsConfig {
         }
         RustfsUtil.init(this);
         log.info("RustFS storage initialized, endpoint={}, bucket={}, pathStyle={}", endpoint, bucketName, pathStyle);
+        try {
+            RustfsUtil.ensureBucket();
+        } catch (Exception e) {
+            log.warn("RustFS 桶公开读策略暂未生效，上传时会再试: {}", e.toString());
+        }
     }
 
     public String urlOf(String objectKey) {

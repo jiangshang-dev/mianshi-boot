@@ -61,3 +61,18 @@ SELECT * FROM (
   UNION ALL SELECT 'co_nav_site_shixiseng', 'co_nav_cat_job', '实习僧', 'https://www.shixiseng.com', 'https://favicon.im/shixiseng.com?larger=true', '大学生实习平台', 3, 1, NOW()
 ) AS seed
 WHERE NOT EXISTS (SELECT 1 FROM `co_nav_site` WHERE `id` = 'co_nav_site_github');
+
+-- 用户自定义导航：按 user_id 隔离，仅本人可见
+CREATE TABLE IF NOT EXISTS `co_nav_user_site` (
+  `id` varchar(32) NOT NULL,
+  `user_id` bigint NOT NULL,
+  `name` varchar(64) NOT NULL,
+  `url` varchar(512) NOT NULL,
+  `icon` varchar(512) DEFAULT NULL COMMENT '图标URL，可空，空时前端用首字母兜底',
+  `description` varchar(255) DEFAULT NULL,
+  `sort_no` int NOT NULL DEFAULT 0,
+  `create_time` datetime DEFAULT NULL,
+  `update_time` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_co_nav_user_site_user` (`user_id`, `sort_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户自定义导航站点';

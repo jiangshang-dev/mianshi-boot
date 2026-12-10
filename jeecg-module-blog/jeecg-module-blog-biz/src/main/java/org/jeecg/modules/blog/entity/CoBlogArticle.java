@@ -52,6 +52,8 @@ public class CoBlogArticle implements Serializable {
     private String accessType;
     /** 付费阅读所需积分（accessType=PAID 时生效） */
     private Integer payPoints;
+    /** SPACE_VIP 可阅读的套餐ID，逗号分隔；空表示该博主任意套餐 */
+    private String spacePlanIds;
     private String vipPreview;
     @Excel(name = "推荐", width = 8)
     private Integer recommend;

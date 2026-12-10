@@ -239,7 +239,7 @@ public class IapPayFacadeImpl implements IapPayFacade {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AlipayQrResult createAlipayQr(String orderId, String subject) {
+    public AlipayQrResult createAlipayQr(String orderId, String subject, String notifyUrl) {
         CoPayOrder order = orderService.getById(orderId);
         if (order == null) {
             throw new JeecgBootException("支付订单不存在");
@@ -271,7 +271,8 @@ public class IapPayFacadeImpl implements IapPayFacade {
                 order.getOrderNo(),
                 subject,
                 order.getAmountFen() == null ? 0 : order.getAmountFen(),
-                order.getPlanCode());
+                order.getPlanCode(),
+                notifyUrl);
         order.setRawPayload(writeQrPayload(qr));
         order.setUpdateTime(new Date());
         orderService.updateById(order);
@@ -377,6 +378,8 @@ public class IapPayFacadeImpl implements IapPayFacade {
                 .eq(CoPayOrder::getUserId, userId)
                 .eq(CoPayOrder::getStatus, "paid")
                 .in(CoPayOrder::getChannel, PAID_CHANNELS)
+                // 空间会员等独立业务不计入平台会员的「付费开通」标记
+                .ne(CoPayOrder::getPlanCode, "space_member")
                 .count();
         return count != null && count > 0;
     }

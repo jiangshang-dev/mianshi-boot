@@ -10,6 +10,7 @@ import io.minio.ListPartsArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioAsyncClient;
 import io.minio.PutObjectArgs;
+import io.minio.SetBucketPolicyArgs;
 import io.minio.UploadPartArgs;
 import io.minio.messages.Part;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +34,11 @@ public class RustfsUtil {
     private static RustfsConfig config;
     private static MinioAsyncClient client;
     private static volatile boolean bucketReady = false;
+
+    /** 浏览器通过 /rustfs/ 直接拉文件，桶需要允许匿名 GetObject */
+    private static final String PUBLIC_READ_POLICY = """
+            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":["s3:GetObject"],"Resource":["arn:aws:s3:::%s/*"]}]}
+            """;
 
     private RustfsUtil() {
     }
@@ -76,6 +82,11 @@ public class RustfsUtil {
             getClient().makeBucket(MakeBucketArgs.builder().bucket(bucket).build()).get();
             log.info("RustFS bucket created: {}", bucket);
         }
+        getClient().setBucketPolicy(SetBucketPolicyArgs.builder()
+                .bucket(bucket)
+                .config(String.format(PUBLIC_READ_POLICY, bucket))
+                .build()).get();
+        log.info("RustFS bucket public read enabled: {}", bucket);
         bucketReady = true;
     }
 
